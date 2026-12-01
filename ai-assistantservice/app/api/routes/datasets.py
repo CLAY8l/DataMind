@@ -1,0 +1,119 @@
+
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+
+from app.agents.dataset_agent import DatasetAgent
+from app.orchestration.graph import build_graph
+from app.config import settings
+from app.tools.dataset_registry import DatasetRegistry
+
+router = APIRouter(
+    prefix="/datasets",
+    tags=["Datasets"]
+)
+
+# Build the workflow and agent
+graph = build_graph()
+agent = DatasetAgent(graph)
+registry = DatasetRegistry()
+
+@router.post("/analyze")
+async def analyze_dataset(
+    file: UploadFile = File(...),
+    dataset_description: str = Form(""),
+    user_message: str = Form(
+        "Analyze this dataset and recommend relevant KPIs."
+    )
+):
+    # 1. Validate file extension
+    allowed_extensions = {".csv", ".xlsx", ".xls", ".json"}
+
+    extension = Path(file.filename or "").suffix.lower()
+
+    if extension not in allowed_extensions:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file format."
+        )
+
+    # 2. Create a unique filename
+    dataset_id = str(uuid4())
+
+    upload_dir = Path(settings.data_dir) / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    file_path = upload_dir / f"{dataset_id}{extension}"
+
+    try:
+        # 3. Save uploaded file
+        contents = await file.read()
+
+        max_size = settings.max_upload_size_mb * 1024 * 1024
+
+        if len(contents) > max_size:
+            raise HTTPException(
+                status_code=413,
+                detail="File exceeds the maximum upload size."
+            )
+
+        file_path.write_bytes(contents)
+
+        # 4. Run the AI workflow
+        result = agent.analyze_dataset(
+            dataset_id=dataset_id,
+            file_path=str(file_path),
+            dataset_description=dataset_description,
+            user_message=user_message
+        )
+       # Remove the Pandas DataFrame from the LangGraph state
+        serializable_result = {
+            key: value
+            for key, value in result.items()
+            if key != "dataset"
+        }
+
+        registry.register(
+            dataset_id=dataset_id,
+            file_path=str(file_path),
+            dataset_description=dataset_description,
+            analysis_result=serializable_result
+        )
+        # 5. Return analysis results
+        return {
+            "dataset_id": dataset_id,
+            "dataset_profile": result.get("dataset_profile"),
+            "dataset_understanding": result.get("dataset_understanding"),
+            "selected_columns": result.get("selected_columns"),
+            "excluded_columns": result.get("excluded_columns"),
+            "identified_kpis": result.get("identified_kpis"),
+            "recommended_kpis": result.get("recommended_kpis"),
+            "kpi_results": result.get("kpi_results")
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Dataset analysis failed: {str(error)}"
+        ) from error
+
+    finally:
+        await file.close()
+
+
+@router.get("/{dataset_id}")
+def get_dataset(dataset_id: str):
+
+    dataset_info = registry.get(dataset_id)
+
+    if dataset_info is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found."
+        )
+
+    return dataset_info

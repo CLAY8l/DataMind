@@ -30,9 +30,9 @@ class DatasetProfiler:
         return {
             "total_rows": len(df),
             "total_columns": len(df.columns),
-            "memory_usage_mb": round(
+            "memory_usage_mb":float(round(
                 df.memory_usage(deep=True).sum() / (1024 ** 2), 2
-            )
+            ))
         }
 
     def _get_column_details(self, df: pd.DataFrame) -> dict:

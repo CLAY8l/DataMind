@@ -84,3 +84,11 @@ Its responsibilities are:
 One future improvement: 
 sample values may contain personal information. Before sending profiles to Ollama, 
 we'll add controls to avoid exposing sensitive data unnecessarily.
+
+
+Next milestone: FastAPI integration
+1. Connect DatasetAgent to build_graph().
+2. Create a dataset analysis API endpoint.
+3. Allow users to upload a dataset.
+4. Execute the LangGraph workflow through the API.
+5. Return structured JSON results.

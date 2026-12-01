@@ -1,5 +1,5 @@
 
-from typing import TypedDict, Optional, Any
+from typing import TypedDict, Any
 
 
 class DatasetAgentState(TypedDict, total=False):
@@ -7,11 +7,15 @@ class DatasetAgentState(TypedDict, total=False):
     # Dataset information
     dataset_id: str
     file_path: str
+    dataset: Any
+    dataset_description: str
+    
+
+    # Dataset profiling
     dataset_profile: dict[str, Any]
 
     # Dataset understanding
-    dataset_description: str
-    user_message: str
+    dataset_understanding: dict[str, Any]
 
     # Column analysis
     selected_columns: list[dict[str, Any]]
@@ -20,10 +24,16 @@ class DatasetAgentState(TypedDict, total=False):
     # KPI analysis
     identified_kpis: list[dict[str, Any]]
     recommended_kpis: list[dict[str, Any]]
+    unavailable_kpis: list[dict[str, Any]]
+    clarification_questions: list[str]
+
+    # KPI calculation
+    kpi_results: dict[str, Any]
 
     # Conversation
+    user_message: str
     conversation_history: list[dict[str, str]]
 
-    # Final result and errors
+    # Workflow output
     response: str
     errors: list[str]

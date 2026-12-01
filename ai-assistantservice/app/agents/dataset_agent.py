@@ -19,7 +19,10 @@ class DatasetAgent:
         self,
         dataset_id: str,
         file_path: str,
-        user_message: str = "Analyze this dataset and recommend relevant KPIs."
+        dataset_description: str = "",
+        user_message: str = (
+            "Analyze this dataset and recommend relevant KPIs."
+        )
     ) -> dict[str, Any]:
         """
         Start the dataset analysis workflow.
@@ -28,6 +31,7 @@ class DatasetAgent:
         initial_state: DatasetAgentState = {
             "dataset_id": dataset_id,
             "file_path": file_path,
+            "dataset_description": dataset_description,
             "user_message": user_message,
             "selected_columns": [],
             "excluded_columns": [],
@@ -37,7 +41,6 @@ class DatasetAgent:
             "errors": []
         }
 
-        # Execute the LangGraph workflow
         result = self.graph.invoke(initial_state)
 
         return result
