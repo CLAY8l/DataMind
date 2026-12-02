@@ -3,7 +3,7 @@ from fastapi import FastAPI
 
 from app.api.routes.datasets import router as datasets_router
 from app.config import settings
-
+from app.api.routes.conversations import router as conversations_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -16,7 +16,10 @@ app.include_router(
     datasets_router,
     prefix="/api/v1"
 )
-
+app.include_router(
+    conversations_router,
+    prefix="/api/v1"
+)
 
 @app.get("/")
 def root():
