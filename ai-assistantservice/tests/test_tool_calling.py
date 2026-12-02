@@ -1,5 +1,6 @@
 
 from langchain_core.tools import tool
+
 from app.llm.ollama_client import OllamaClient
 
 
@@ -9,47 +10,53 @@ def get_total_revenue() -> str:
     return "Total revenue: 2273.0"
 
 
-client = OllamaClient()
+def main():
 
-tools = [get_total_revenue]
+    client = OllamaClient()
 
-llm_with_tools = client.llm.bind_tools(tools)
+    tools = [get_total_revenue]
 
-# Ask the model a question
-messages = [
-    (
-        "human",
-        "What is the total revenue? Use the appropriate tool."
-    )
-]
+    llm_with_tools = client.llm.bind_tools(tools)
 
-# First model call
-response = llm_with_tools.invoke(messages)
+    # Ask the model a question
+    messages = [
+        (
+            "human",
+            "What is the total revenue? Use the appropriate tool."
+        )
+    ]
 
-# Execute the selected tool
-for tool_call in response.tool_calls:
+    # First model call
+    response = llm_with_tools.invoke(messages)
 
-    selected_tool = {
-        tool.name: tool for tool in tools
-    }[tool_call["name"]]
+    # Execute the selected tool
+    for tool_call in response.tool_calls:
 
-    tool_result = selected_tool.invoke(tool_call["args"])
+        selected_tool = {
+            tool.name: tool for tool in tools
+        }[tool_call["name"]]
 
-    print("\n========== TOOL RESULT ==========")
-    print(tool_result)
+        tool_result = selected_tool.invoke(tool_call["args"])
 
-    # Send the tool result back to the model
-    messages.append(response)
-    messages.append(
-        {
-            "role": "tool",
-            "content": str(tool_result),
-            "tool_call_id": tool_call["id"]
-        }
-    )
+        print("\n========== TOOL RESULT ==========")
+        print(tool_result)
 
-# Second model call
-final_response = llm_with_tools.invoke(messages)
+        # Send the tool result back to the model
+        messages.append(response)
+        messages.append(
+            {
+                "role": "tool",
+                "content": str(tool_result),
+                "tool_call_id": tool_call["id"]
+            }
+        )
 
-print("\n========== FINAL ANSWER ==========")
-print(final_response.content)
+    # Second model call
+    final_response = llm_with_tools.invoke(messages)
+
+    print("\n========== FINAL ANSWER ==========")
+    print(final_response.content)
+
+
+if __name__ == "__main__":
+    main()

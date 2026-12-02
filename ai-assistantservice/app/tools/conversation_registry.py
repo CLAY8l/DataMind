@@ -85,13 +85,15 @@ class ConversationRegistry:
 
         return registry.get(conversation_id)
 
+    
     def add_message(
         self,
         conversation_id: str,
         role: str,
-        content: str
-    ) -> None:
-        """Add a user or assistant message to a conversation."""
+        content: str,
+        status: str = "completed"
+    ) -> str:
+        """Add a message to a conversation and return its ID."""
 
         if role not in {"user", "assistant"}:
             raise ValueError(
@@ -101,8 +103,10 @@ class ConversationRegistry:
         if not content.strip():
             raise ValueError("Message content cannot be empty.")
 
-        registry = self._load_registry()
+        if status not in {"pending", "completed", "failed"}:
+            raise ValueError("Invalid message status.")
 
+        registry = self._load_registry()
         conversation = registry.get(conversation_id)
 
         if conversation is None:
@@ -110,15 +114,50 @@ class ConversationRegistry:
                 f"Conversation not found: {conversation_id}"
             )
 
+        message_id = str(uuid4())
+        timestamp = self._get_timestamp()
+
         conversation["messages"].append({
+            "message_id": message_id,
             "role": role,
             "content": content,
-            "timestamp": self._get_timestamp()
+            "status": status,
+            "timestamp": timestamp
         })
 
-        conversation["updated_at"] = self._get_timestamp()
-
+        conversation["updated_at"] = timestamp
         self._save_registry(registry)
+
+        return message_id
+
+    def update_message_status(
+        self,
+        conversation_id: str,
+        message_id: str,
+        status: str
+    ) -> None:
+        """Update the status of an existing message."""
+
+        if status not in {"pending", "completed", "failed"}:
+            raise ValueError("Invalid message status.")
+
+        registry = self._load_registry()
+        conversation = registry.get(conversation_id)
+
+        if conversation is None:
+            raise ValueError(
+                f"Conversation not found: {conversation_id}"
+            )
+
+        for message in conversation["messages"]:
+            if message.get("message_id") == message_id:
+                message["status"] = status
+                conversation["updated_at"] = self._get_timestamp()
+                self._save_registry(registry)
+                return
+
+        raise ValueError(f"Message not found: {message_id}")
+
 
     def get_history(
         self,
@@ -132,11 +171,11 @@ class ConversationRegistry:
             raise ValueError(
                 f"Conversation not found: {conversation_id}"
             )
-
         return [
             {
                 "role": message["role"],
                 "content": message["content"]
             }
             for message in conversation["messages"]
+            if message.get("status", "completed") == "completed"
         ]
