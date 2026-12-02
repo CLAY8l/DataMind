@@ -1,19 +1,26 @@
 
 from app.llm.ollama_client import OllamaClient
 
-# Initialize Ollama
-ollama = OllamaClient()
 
-# Send a prompt
-prompt = """
-You are an AI assistant for DataMind.
+def main():
 
-Explain briefly what a KPI is
-and give three examples of e-commerce KPIs.
-"""
+    # Initialize Ollama
+    ollama = OllamaClient()
 
-# Get the model response
-response = ollama.generate(prompt)
+    # Send a prompt
+    prompt = """
+    You are an AI assistant for DataMind.
 
-print("\nDataMind AI Response:")
-print(response)
+    Explain briefly what a KPI is
+    and give three examples of e-commerce KPIs.
+    """
+
+    # Get the model response
+    response = ollama.generate(prompt)
+
+    print("\nDataMind AI Response:")
+    print(response)
+
+
+if __name__ == "__main__":
+    main()
