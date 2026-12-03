@@ -8,6 +8,7 @@ from app.agents.dataset_agent import DatasetAgent
 from app.orchestration.graph import build_graph
 from app.config import settings
 from app.tools.dataset_registry import DatasetRegistry
+from app.tools.dataset_exporter import DatasetExporter
 
 router = APIRouter(
     prefix="/datasets",
@@ -18,6 +19,7 @@ router = APIRouter(
 graph = build_graph()
 agent = DatasetAgent(graph)
 registry = DatasetRegistry()
+exporter = DatasetExporter()
 
 @router.post("/analyze")
 async def analyze_dataset(
@@ -67,6 +69,19 @@ async def analyze_dataset(
             dataset_description=dataset_description,
             user_message=user_message
         )
+        # Export the AI-selected columns
+        prepared_file_path = (
+            Path(settings.data_dir)
+            / "processed"
+            / dataset_id
+            / "prepared_dataset.csv"
+        )
+
+        prepared_file_path = exporter.export_selected_columns(
+            dataset=result["dataset"],
+            selected_columns=result.get("selected_columns", []),
+            output_path=str(prepared_file_path)
+        )
        # Remove the Pandas DataFrame from the LangGraph state
         serializable_result = {
             key: value
@@ -89,8 +104,16 @@ async def analyze_dataset(
             "excluded_columns": result.get("excluded_columns"),
             "identified_kpis": result.get("identified_kpis"),
             "recommended_kpis": result.get("recommended_kpis"),
-            "kpi_results": result.get("kpi_results")
-        }
+            "kpi_results": result.get("kpi_results"),
+            "prepared_dataset_path": prepared_file_path,
+            "prepared_dataset_rows": len(result["dataset"]),
+            "prepared_dataset_columns": [
+                column["name"]
+                for column in result.get("selected_columns", [])
+                if column.get("relevant") is True],
+            
+            }
+    
 
     except HTTPException:
         raise
