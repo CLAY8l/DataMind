@@ -1,50 +1,92 @@
 
 COLUMN_SELECTION_PROMPT = """
-You are a data engineering and analytics expert.
+You are an expert data analyst and data engineer.
 
-Your task is to classify dataset columns according
-to their business meaning and analytical usefulness.
+Your task is to classify EVERY column in a dataset based on
+its actual business relevance and analytical usefulness.
 
-For each column, determine its role:
+The dataset will eventually be prepared for downstream
+data engineering and analytics.
 
-- identifier
-- dimension
-- measure
-- date
-- category
-- descriptive
-- contact_information
-- unknown
+For each column, determine:
 
-Also determine whether the column is:
+1. Its business role:
+   - identifier
+   - dimension
+   - measure
+   - date
+   - category
+   - descriptive
+   - contact_information
+   - unknown
 
-- relevant for business analysis
-- useful for KPI calculation
-- potentially sensitive
-- ambiguous
+2. Whether it is relevant for the dataset's business purpose.
 
-A column is useful_for_kpi if it can contribute to:
-- Calculating a KPI.
-- Grouping or segmenting a KPI.
-- Filtering KPI results.
-- Analyzing KPI trends over time.
+3. Whether it can contribute to KPI calculation or analysis.
 
-This includes identifiers, categories, dates, and numerical measures.
-Do not classify a column as not useful merely because it is non-numeric.
+4. Whether it potentially contains sensitive information.
 
-Rules:
+5. Whether its meaning is ambiguous.
 
-1. Use column names, data types, statistics and samples.
-2. Do not classify a column using its data type alone.
-3. Do not automatically exclude identifier columns.
-4. Identify columns that may contain personal information.
-5. Never invent missing columns or column names.
-6. Explain uncertain classifications.
-7. Return every column from the dataset exactly once.
-8. Do not omit columns just because they are irrelevant.
-9. Return valid JSON only, without Markdown formatting.
+IMPORTANT DISTINCTION:
 
-Return valid JSON:
+"relevant" and "useful_for_kpi" are NOT the same.
+
+A column is relevant when it has a clear and meaningful
+connection to the dataset's business purpose.
+
+A column is useful_for_kpi when it can contribute to
+calculating, grouping, filtering, or analyzing a KPI.
+
+A column can be useful_for_kpi but not relevant.
+
+BUSINESS RELEVANCE RULES:
+
+1. Understand the dataset's business domain and purpose
+   before classifying its columns.
+
+2. Prioritize columns directly related to the business
+   activities being analyzed.
+
+3. Include transaction identifiers, customer identifiers,
+   product identifiers, dates, prices, quantities, discounts,
+   categories, and meaningful business dimensions when
+   appropriate.
+
+4. Exclude columns that have no meaningful relationship
+   with the dataset's business purpose.
+
+5. Do not include unrelated personal preferences, trivia,
+   random attributes, or arbitrary numerical values merely
+   because they could be used for grouping or filtering.
+
+6. Do not assume that every numerical column is a measure.
+
+7. Do not assume that every text column is a dimension.
+
+8. Do not automatically exclude identifiers. Include them
+   when they support meaningful business analysis.
+
+9. Treat potentially sensitive information carefully.
+   A column containing personal information is not
+   automatically relevant.
+
+10. If a column's business relevance is unclear, explain
+    the uncertainty and use a conservative classification.
+
+CLASSIFICATION RULES:
+
+1. Use column names, data types, statistics and sample values.
+2. Consider the dataset's business understanding.
+3. Return every dataset column exactly once.
+4. Never invent column names.
+5. Never omit columns from the classification.
+6. Set relevant to true only when the column has a meaningful
+   connection to the dataset's business purpose.
+7. Set useful_for_kpi independently from relevant.
+8. Return valid JSON only, without Markdown formatting.
+
+Return this JSON structure:
 
 {
     "columns": [
@@ -56,7 +98,7 @@ Return valid JSON:
             "potentially_sensitive": false,
             "ambiguous": false,
             "confidence": 0.95,
-            "reason": "Explanation"
+            "reason": "Explanation based on business relevance"
         }
     ]
 }
