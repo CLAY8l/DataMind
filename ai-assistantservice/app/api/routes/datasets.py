@@ -9,6 +9,13 @@ from app.orchestration.graph import build_graph
 from app.config import settings
 from app.tools.dataset_registry import DatasetRegistry
 from app.tools.dataset_exporter import DatasetExporter
+from app.storage.object_storage import ObjectStorageClient
+from app.messaging.publisher import RabbitMQPublisher
+from app.messaging.schemas import (
+    DatasetPreparedEvent,
+    PreparedDatasetData,
+    StorageInfo,
+)
 
 router = APIRouter(
     prefix="/datasets",
@@ -20,6 +27,9 @@ graph = build_graph()
 agent = DatasetAgent(graph)
 registry = DatasetRegistry()
 exporter = DatasetExporter()
+storage_client = ObjectStorageClient()
+rabbitmq_publisher = RabbitMQPublisher()
+
 
 @router.post("/analyze")
 async def analyze_dataset(
@@ -82,6 +92,35 @@ async def analyze_dataset(
             selected_columns=result.get("selected_columns", []),
             output_path=str(prepared_file_path)
         )
+
+        # 1. Upload the prepared CSV to Silo
+        object_key = f"prepared/{dataset_id}/prepared_dataset.csv"
+
+        storage_client.upload_file(
+            file_path=prepared_file_path,
+            object_key=object_key,
+        )
+
+        # 2. Build the dataset.prepared event
+        event = DatasetPreparedEvent(
+            data=PreparedDatasetData(
+                dataset_id=dataset_id,
+                storage=StorageInfo(
+                    bucket=storage_client.bucket,
+                    object_key=object_key,
+                ),
+                rows=len(result["dataset"]),
+                columns=len([
+                    column
+                    for column in result.get("selected_columns", [])
+                    if column.get("relevant") is True
+                ]),
+            )
+        )
+
+        # 3. Publish the event to RabbitMQ
+        await rabbitmq_publisher.publish_dataset_prepared(event)
+
        # Remove the Pandas DataFrame from the LangGraph state
         serializable_result = {
             key: value
@@ -111,6 +150,12 @@ async def analyze_dataset(
                 column["name"]
                 for column in result.get("selected_columns", [])
                 if column.get("relevant") is True],
+            "storage": {
+                "provider": "minio",
+                "bucket": storage_client.bucket,
+                "object_key": object_key,
+            },
+            "event_id": str(event.event_id),
             
             }
     

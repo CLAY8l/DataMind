@@ -1,4 +1,3 @@
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +14,16 @@ class Settings(BaseSettings):
     # Dataset settings
     max_upload_size_mb: int = 50
     data_dir: str = "data"
+
+    # RabbitMQ
+    rabbitmq_url: str
+
+    # Silo / MinIO
+    s3_endpoint: str = "localhost:9000"
+    s3_access_key: str
+    s3_secret_key: str
+    s3_bucket: str = "datamind-datasets"
+    s3_secure: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",
