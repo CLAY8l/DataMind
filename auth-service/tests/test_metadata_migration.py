@@ -6,30 +6,76 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
 from app.metadata_models import Dataset
+
+
+def test_migration_rejects_auth_runtime_database_credentials(
+    monkeypatch,
+):
+    database_url = (
+        "postgresql+psycopg://datamind_auth_runtime:private-password@"
+        "localhost/DataMind"
+    )
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", database_url)
+    monkeypatch.setenv("POSTGRES_DB", "DataMind")
+    service_dir = Path(__file__).resolve().parents[1]
+    config = Config(str(service_dir / "alembic.ini"))
+    config.set_main_option("script_location", str(service_dir / "migrations"))
+
+    try:
+        command.upgrade(config, "head")
+    except RuntimeError as error:
+        assert "datamind_auth_migrator" in str(error)
+        assert "private-password" not in str(error)
+    else:
+        raise AssertionError("Migrations accepted Auth runtime credentials.")
+
+
+def test_migration_requires_matching_mixed_case_database_name(monkeypatch):
+    monkeypatch.setenv(
+        "MIGRATION_DATABASE_URL",
+        "postgresql+psycopg://datamind_auth_migrator:private-password@"
+        "localhost/datamind",
+    )
+    monkeypatch.setenv("POSTGRES_DB", "DataMind")
+    service_dir = Path(__file__).resolve().parents[1]
+    config = Config(str(service_dir / "alembic.ini"))
+    config.set_main_option("script_location", str(service_dir / "migrations"))
+
+    try:
+        command.upgrade(config, "head")
+    except RuntimeError as error:
+        assert "match POSTGRES_DB exactly" in str(error)
+        assert "private-password" not in str(error)
+    else:
+        raise AssertionError("Migrations accepted a database-name mismatch.")
 
 
 def test_metadata_migration_upgrade_and_downgrade_preserve_auth_data(
     tmp_path, monkeypatch
 ):
     database_path = tmp_path / "migration.sqlite"
-    database_url = f"sqlite+pysqlite:///{database_path}"
-    monkeypatch.setenv("DATABASE_URL", database_url)
+    migration_database_url = f"sqlite+pysqlite:///{database_path}"
+    runtime_database_path = tmp_path / "runtime.sqlite"
+    runtime_database_url = f"sqlite+pysqlite:///{runtime_database_path}"
+    monkeypatch.setenv("DATABASE_URL", runtime_database_url)
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", migration_database_url)
+    monkeypatch.setenv("POSTGRES_DB", "DataMind")
     monkeypatch.setenv(
         "JWT_SECRET", "test-secret-that-is-long-enough-for-unit-tests-only"
     )
-    get_settings.cache_clear()
 
     service_dir = Path(__file__).resolve().parents[1]
     config = Config(str(service_dir / "alembic.ini"))
     config.set_main_option("script_location", str(service_dir / "migrations"))
-    engine = create_engine(database_url)
+    engine = create_engine(migration_database_url)
+    runtime_engine = create_engine(runtime_database_url)
 
     user_id = str(uuid4())
     timestamp = "2026-01-01T00:00:00+00:00"
     try:
         command.upgrade(config, "0001_create_auth_tables")
+        assert not inspect(runtime_engine).get_table_names()
         with engine.begin() as connection:
             connection.execute(
                 text(
@@ -75,6 +121,7 @@ def test_metadata_migration_upgrade_and_downgrade_preserve_auth_data(
             )
 
         command.upgrade(config, "head")
+        assert not inspect(runtime_engine).get_table_names()
         tables = set(inspect(engine).get_table_names())
         assert {
             "users",
@@ -220,4 +267,5 @@ def test_metadata_migration_upgrade_and_downgrade_preserve_auth_data(
             )
     finally:
         engine.dispose()
-        get_settings.cache_clear()
+        assert not inspect(runtime_engine).get_table_names()
+        runtime_engine.dispose()

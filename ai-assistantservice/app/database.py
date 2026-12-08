@@ -8,7 +8,12 @@ from app.config import settings
 
 
 def create_database_engine(database_url: str | None = None) -> Engine:
-    resolved_url = database_url if database_url is not None else settings.database_url
+    configured_url = (
+        settings.database_url.get_secret_value()
+        if settings.database_url is not None
+        else None
+    )
+    resolved_url = database_url if database_url is not None else configured_url
     if not resolved_url:
         raise RuntimeError("DATABASE_URL must be configured to access PostgreSQL")
 

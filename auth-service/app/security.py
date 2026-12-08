@@ -34,14 +34,18 @@ def create_access_token(user_id: str, settings: Settings) -> tuple[str, int]:
             "exp": now + timedelta(seconds=expires_in),
             "jti": str(uuid4()),
         },
-        settings.jwt_secret,
+        settings.jwt_secret.get_secret_value(),
         algorithm="HS256",
     )
     return token, expires_in
 
 
 def decode_access_token(token: str, settings: Settings) -> str:
-    payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+    payload = jwt.decode(
+        token,
+        settings.jwt_secret.get_secret_value(),
+        algorithms=["HS256"],
+    )
     if payload.get("type") != "access" or not payload.get("sub"):
         raise jwt.InvalidTokenError("Invalid access token")
     return str(payload["sub"])

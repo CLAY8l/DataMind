@@ -22,7 +22,8 @@ class DatasetAgent:
         dataset_description: str = "",
         user_message: str = (
             "Analyze this dataset and recommend relevant KPIs."
-        )
+        ),
+        dataset: Any | None = None,
     ) -> dict[str, Any]:
         """
         Start the dataset analysis workflow.
@@ -33,6 +34,7 @@ class DatasetAgent:
             "file_path": file_path,
             "dataset_description": dataset_description,
             "user_message": user_message,
+            "dataset": dataset,
             "selected_columns": [],
             "excluded_columns": [],
             "identified_kpis": [],

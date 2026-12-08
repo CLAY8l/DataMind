@@ -61,9 +61,9 @@ def test_auth_service_configuration_from_environment(monkeypatch):
 
     settings = Settings(
         _env_file=None,
-        rabbitmq_url="amqp://test",
+        rabbitmq_url="amqp://test-user:test-password@localhost/%2F",
         s3_access_key="test",
-        s3_secret_key="test",
+        s3_secret_key="test-secret",
     )
 
     assert settings.auth_service_base_url == "http://auth-service:8001"
@@ -76,9 +76,9 @@ def test_auth_service_configuration_defaults_to_local_auth(monkeypatch):
 
     settings = Settings(
         _env_file=None,
-        rabbitmq_url="amqp://test",
+        rabbitmq_url="amqp://test-user:test-password@localhost/%2F",
         s3_access_key="test",
-        s3_secret_key="test",
+        s3_secret_key="test-secret",
     )
 
     assert settings.auth_service_base_url == "http://localhost:8001"
