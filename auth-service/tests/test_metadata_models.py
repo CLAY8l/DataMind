@@ -3,6 +3,8 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, event, select
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -72,6 +74,27 @@ def test_dataset_is_associated_with_owner_and_protects_owner(session: Session):
     with pytest.raises(IntegrityError):
         session.flush()
     session.rollback()
+
+
+def test_analysis_result_uses_jsonb_and_round_trips_as_json(session: Session):
+    owner = create_user(session)
+    analysis_result = {
+        "dataset_profile": {
+            "dataset_overview": {"total_rows": 12, "total_columns": 2}
+        },
+        "recommended_kpis": [{"id": "total_revenue", "priority": "high"}],
+    }
+    dataset = create_dataset(session, owner)
+    dataset.analysis_result = analysis_result
+    session.commit()
+
+    column_type = Dataset.__table__.c.analysis_result.type
+    assert isinstance(column_type, JSONB)
+    assert column_type.compile(dialect=postgresql.dialect()) == "JSONB"
+
+    stored = session.get(Dataset, dataset.id)
+    assert stored is not None
+    assert stored.analysis_result == analysis_result
 
 
 def test_conversation_messages_and_dataset_owner_constraint(session: Session):
