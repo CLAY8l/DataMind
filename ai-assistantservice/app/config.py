@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     app_version: str = "1.0.0"
     debug: bool = False
     cors_origins: str = "http://localhost:5173"
+    database_url: str | None = None
 
     # Ollama settings
     ollama_base_url: str = "http://localhost:11434"
