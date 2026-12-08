@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     app_version: str = "1.0.0"
     log_level: str = "INFO"
     data_dir: Path = Path("data")
+    cors_origins: str = "http://localhost:5173"
 
     s3_endpoint: str = "localhost:9000"
     s3_access_key: str | None = None
@@ -51,6 +52,14 @@ class Settings(BaseSettings):
     @property
     def dataset_registry_path(self) -> Path:
         return self.data_dir / "dataset_registry.json"
+
+    @property
+    def allowed_cors_origins(self) -> list[str]:
+        return [
+            origin.strip()
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
 
 
 @lru_cache

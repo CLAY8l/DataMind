@@ -1,5 +1,50 @@
 services:
 
+  # Authentication database
+  postgres:
+    image: postgres:16-alpine
+    container_name: datamind-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Authentication API
+  auth-service:
+    build:
+      context: ../auth-service
+    container_name: datamind-auth-service
+    environment:
+      APP_NAME: DataMind Auth Service
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${AUTH_JWT_SECRET}
+      REFRESH_COOKIE_SECURE: "false"
+      REFRESH_COOKIE_SAMESITE: lax
+      CORS_ORIGINS: http://localhost:5173
+      FRONTEND_BASE_URL: http://localhost:5173
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   # Message broker
   rabbitmq:
     image: rabbitmq:3.13-management
@@ -31,5 +76,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  postgres_data:
   rabbitmq_data:
   minio_data:

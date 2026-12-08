@@ -14,11 +14,12 @@ Copy-Item .env.example .env
 ```
 
 Set `S3_ACCESS_KEY` and `S3_SECRET_KEY` in `.env` to the credentials configured for Silo. Use `S3_ENDPOINT=localhost:9000` outside Docker, or `S3_ENDPOINT=minio:9000` when the service shares a Docker network with Silo.
+Set `CORS_ORIGINS` to a comma-separated allowlist of browser origins (the local frontend defaults to `http://localhost:5173`).
 
-Start the API:
+Start the API (use port `8002` when running alongside the AI Assistant on port `8000`):
 
 ```powershell
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --port 8002
 ```
 
 The health endpoint is `GET /health`; FastAPI's interactive API documentation is available at `/docs`.
