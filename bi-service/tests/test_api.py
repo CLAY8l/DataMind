@@ -58,6 +58,19 @@ def test_health(client: TestClient) -> None:
     assert response.json()["status"] == "healthy"
 
 
+def test_frontend_origin_is_allowed_by_cors(client: TestClient) -> None:
+    response = client.options(
+        "/api/v1/datasets/register",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
 def test_register_and_get_overview(client: TestClient) -> None:
     registration = client.post(
         "/api/v1/datasets/register",

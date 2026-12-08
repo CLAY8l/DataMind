@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes.datasets import router as datasets_router
@@ -49,6 +50,13 @@ def create_app(
         description="Dataset analytics for DataMind.",
     )
     app.state.dataset_service = dataset_service
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.allowed_cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
     app.include_router(health_router)
     app.include_router(datasets_router)
 

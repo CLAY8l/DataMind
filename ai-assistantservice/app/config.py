@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     app_name: str = "DataMind AI Assistant"
     app_version: str = "1.0.0"
     debug: bool = False
+    cors_origins: str = "http://localhost:5173"
 
     # Ollama settings
     ollama_base_url: str = "http://localhost:11434"

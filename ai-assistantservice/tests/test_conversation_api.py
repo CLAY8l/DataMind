@@ -8,6 +8,22 @@ from app.api.routes import conversations
 client = TestClient(app)
 
 
+def test_frontend_origin_is_allowed_by_cors():
+    response = client.options(
+        "/api/v1/conversations/",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == (
+        "http://localhost:5173"
+    )
+
+
 # Mock chat service
 class FakeChatService:
 
