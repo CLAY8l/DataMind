@@ -31,6 +31,10 @@ alembic upgrade head
 python -m uvicorn app.main:app --reload --port 8001
 ```
 
+The same Alembic history also manages DataMind metadata tables. See
+`docs/database-architecture.md` for table ownership, relationships, and the
+database inspection and migration workflow.
+
 The root `infrastructure/docker-compose.yml` includes PostgreSQL and the auth
 container. Copy `infrastructure/.env.example` to `infrastructure/.env`, replace
 the database password and JWT secret, and run `docker compose up --build`.
