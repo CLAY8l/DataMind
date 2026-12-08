@@ -4,8 +4,10 @@ from uuid import uuid4
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.metadata_models import Dataset
 
 
 def test_metadata_migration_upgrade_and_downgrade_preserve_auth_data(
@@ -99,6 +101,7 @@ def test_metadata_migration_upgrade_and_downgrade_preserve_auth_data(
             "original_object_key",
             "prepared_object_key",
             "processed_object_key",
+            "analysis_result",
             "upload_status",
             "analysis_status",
             "created_at",
@@ -148,12 +151,59 @@ def test_metadata_migration_upgrade_and_downgrade_preserve_auth_data(
             for index in inspector.get_indexes(table)
         }
 
-        command.downgrade(config, "0001_create_auth_tables")
+        analysis_payload = {
+            "dataset_profile": {
+                "dataset_overview": {"total_rows": 12, "total_columns": 2}
+            },
+            "recommended_kpis": [{"id": "total_revenue", "priority": "high"}],
+        }
+        with Session(engine) as session:
+            dataset = Dataset(
+                user_id=user_id,
+                name="Persisted analysis",
+                original_filename="analysis.csv",
+                file_format="csv",
+                file_size=64,
+                storage_bucket="datamind-datasets",
+                original_object_key="original/test/analysis.csv",
+                analysis_result=analysis_payload,
+            )
+            session.add(dataset)
+            session.commit()
+            dataset_id = dataset.id
+
+        with Session(engine) as session:
+            stored_dataset = session.get(Dataset, dataset_id)
+            assert stored_dataset is not None
+            assert stored_dataset.analysis_result == analysis_payload
+
+        command.downgrade(config, "0002_create_metadata_tables")
         inspector = inspect(engine)
         downgraded_tables = set(inspector.get_table_names())
-        assert {"users", "refresh_sessions", "password_reset_tokens"} <= (
-            downgraded_tables
+        assert {
+            "users",
+            "refresh_sessions",
+            "password_reset_tokens",
+            "datasets",
+            "conversations",
+            "messages",
+            "processing_jobs",
+        } <= downgraded_tables
+        assert "analysis_result" not in {
+            column["name"] for column in inspector.get_columns("datasets")
+        }
+        assert any(
+            fk["referred_table"] == "users"
+            for fk in inspector.get_foreign_keys("datasets")
         )
+        assert any(
+            fk["referred_table"] == "datasets"
+            for fk in inspector.get_foreign_keys("conversations")
+        )
+
+        command.downgrade(config, "0001_create_auth_tables")
+        downgraded_tables = set(inspect(engine).get_table_names())
+        assert {"users", "refresh_sessions", "password_reset_tokens"} <= downgraded_tables
         assert not {
             "datasets",
             "conversations",

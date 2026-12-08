@@ -13,7 +13,7 @@ applied once as a deployment operation, not independently by each service.
 | `users` | User identity and password hashes | Auth Service |
 | `refresh_sessions` | Hashed refresh-token sessions | Auth Service |
 | `password_reset_tokens` | Hashed, one-time password-reset tokens | Auth Service |
-| `datasets` | Dataset metadata, owner, storage object keys, upload and analysis states | AI Assistant |
+| `datasets` | Dataset metadata, owner, storage object keys, upload and analysis states, and JSONB analysis result | AI Assistant |
 | `conversations` | User- and dataset-associated conversations | AI Assistant |
 | `messages` | Conversation messages and response status | AI Assistant |
 | `processing_jobs` | ETL or BI processing state per dataset | The named ETL or BI service owns its job state |
@@ -62,6 +62,7 @@ erDiagram
         string original_object_key
         string prepared_object_key
         string processed_object_key
+        jsonb analysis_result
         string upload_status
         string analysis_status
         timestamptz created_at
@@ -100,6 +101,12 @@ erDiagram
 
 - Original, AI-prepared, and ETL-processed file contents belong in Silo objects,
   not PostgreSQL.
+- `datasets.analysis_result` stores the complete structured analysis output as
+  PostgreSQL JSONB, including profiling, understanding, selected columns, and
+  KPI recommendations/results. It contains analysis metadata only—not CSV
+  contents, rows, or other original dataset records.
+- Original and prepared dataset files remain in Silo; PostgreSQL stores their
+  object keys and metadata.
 - Dataset metadata records the Silo provider, bucket, and object keys. Credentials
   remain in backend environment configuration and are never stored in table
   records or sent to the frontend.
@@ -121,8 +128,9 @@ alembic upgrade head
 alembic current
 ```
 
-The new metadata revision follows `0001_create_auth_tables`; its downgrade
-removes only the four metadata tables. Do not run downgrades against a
+The metadata revisions follow `0001_create_auth_tables`; revision
+`0003_add_dataset_analysis_result` adds the nullable JSONB column to `datasets`.
+Its downgrade removes only that column. Do not run downgrades against a
 development or production database. Upgrade/downgrade verification belongs on
 an isolated test database.
 
