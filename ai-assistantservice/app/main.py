@@ -1,4 +1,8 @@
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -6,10 +10,27 @@ from app.api.routes.datasets import router as datasets_router
 from app.config import settings
 from app.api.routes.conversations import router as conversations_router
 
+
+def create_auth_service_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        base_url=settings.auth_service_base_url,
+        timeout=settings.auth_service_timeout,
+        follow_redirects=False,
+    )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with create_auth_service_client() as client:
+        app.state.auth_service_client = client
+        yield
+
+
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="AI-powered dataset analysis and KPI recommendation service."
+    description="AI-powered dataset analysis and KPI recommendation service.",
+    lifespan=lifespan,
 )
 app.add_middleware(
     CORSMiddleware,

@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,8 @@ class Settings(BaseSettings):
     debug: bool = False
     cors_origins: str = "http://localhost:5173"
     database_url: str | None = None
+    auth_service_base_url: str = "http://localhost:8001"
+    auth_service_timeout: float = Field(default=5.0, gt=0)
 
     # Ollama settings
     ollama_base_url: str = "http://localhost:11434"
