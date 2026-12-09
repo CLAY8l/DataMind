@@ -1,4 +1,3 @@
-
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -6,142 +5,109 @@ import pytest
 from app.services.dataset_chat_service import DatasetChatService
 
 
-def test_user_question_is_saved_when_llm_fails():
+ANALYSIS_RESULT = {"dataset_profile": {"dataset_overview": {"total_rows": 1}}}
 
+
+def test_llm_failure_propagates_to_api_layer():
     service = DatasetChatService()
-
-    dataset_id = "test-dataset"
-    conversation_id = "test-conversation"
-    user_question = "Which product generated the highest revenue?"
-
-    # Mock conversation retrieval
-    service.get_conversation = MagicMock(return_value={
-        "conversation_id": conversation_id,
-        "dataset_id": dataset_id,
-        "messages": []
-    })
-
-    # Mock dataset loading
-    service.load_dataset = MagicMock(return_value={
-        "analysis_result": {},
-        "dataset": None
-    })
-
-    # Mock conversation history
-    service.conversation_registry.get_history = MagicMock(
-        return_value=[]
-    )
-
-    # Mock message persistence
-    service.conversation_registry.add_message = MagicMock(
-        return_value="user_message_id"
-    )
-
-    service.conversation_registry.update_message_status = MagicMock()
-
-    # Simulate an LLM failure
-    mock_llm = MagicMock()
-    mock_llm.invoke.side_effect = RuntimeError("Ollama is unavailable")
-
-    mock_llm_with_tools = MagicMock()
-    mock_llm_with_tools.invoke.side_effect = RuntimeError(
-        "Ollama is unavailable"
-    )
+    llm_with_tools = MagicMock()
+    llm_with_tools.invoke.side_effect = RuntimeError("Ollama is unavailable")
+    service.llm.llm = MagicMock()
+    service.llm.llm.bind_tools.return_value = llm_with_tools
 
     with patch(
         "app.services.dataset_chat_service.create_analytics_tools",
-        return_value=[]
+        return_value=[],
     ):
-        service.llm.llm = MagicMock()
-        service.llm.llm.bind_tools.return_value = mock_llm_with_tools
-
         with pytest.raises(RuntimeError, match="Ollama is unavailable"):
             service.chat(
-                dataset_id=dataset_id,
-                conversation_id=conversation_id,
-                user_question=user_question
+                dataset_id="dataset-id",
+                conversation_id="conversation-id",
+                user_question="Which product generated the highest revenue?",
+                analysis_result=ANALYSIS_RESULT,
+                conversation_history=[],
             )
 
-    # Verify that the user's question was saved as pending
-    service.conversation_registry.add_message.assert_called_once_with(
-        conversation_id,
-        "user",
-        user_question,
-        status="pending"
-    )
 
-    # Verify that the question was marked as failed
-    service.conversation_registry.update_message_status.assert_called_once_with(
-        conversation_id,
-        "user_message_id",
-        "failed"
-    )
-
-    # Verify that no assistant answer was saved
-
-def test_user_question_is_marked_failed_when_tool_creation_fails():
-
+def test_tool_creation_failure_propagates_to_api_layer():
     service = DatasetChatService()
 
-    dataset_id = "test-dataset"
-    conversation_id = "test-conversation"
-    user_question = "Which product generated the highest revenue?"
-
-    # Mock conversation retrieval
-    service.get_conversation = MagicMock(return_value={
-        "conversation_id": conversation_id,
-        "dataset_id": dataset_id,
-        "messages": []
-    })
-
-    # Mock dataset loading
-    service.load_dataset = MagicMock(return_value={
-        "analysis_result": {},
-        "dataset": None
-    })
-
-    # Mock conversation history
-    service.conversation_registry.get_history = MagicMock(
-        return_value=[]
-    )
-
-    # Mock message persistence
-    service.conversation_registry.add_message = MagicMock(
-        return_value="user_message_id"
-    )
-
-    service.conversation_registry.update_message_status = MagicMock()
-
-    # Simulate analytics tool creation failure
     with patch(
         "app.services.dataset_chat_service.create_analytics_tools",
-        side_effect=RuntimeError("Analytics tools creation failed")
+        side_effect=RuntimeError("Analytics tools creation failed"),
     ):
-
         with pytest.raises(
             RuntimeError,
-            match="Analytics tools creation failed"
+            match="Analytics tools creation failed",
         ):
             service.chat(
-                dataset_id=dataset_id,
-                conversation_id=conversation_id,
-                user_question=user_question
+                dataset_id="dataset-id",
+                conversation_id="conversation-id",
+                user_question="Which product generated the highest revenue?",
+                analysis_result=ANALYSIS_RESULT,
+                conversation_history=[],
             )
 
-    # Verify that the user's question was saved as pending
-    service.conversation_registry.add_message.assert_called_once_with(
-        conversation_id,
-        "user",
-        user_question,
-        status="pending"
-    )
 
-    # Verify that the question was marked as failed
-    service.conversation_registry.update_message_status.assert_called_once_with(
-        conversation_id,
-        "user_message_id",
-        "failed"
-    )
+def test_chat_preserves_history_tool_execution_and_response_contract():
+    service = DatasetChatService()
+    tool = MagicMock()
+    tool.name = "get_total_revenue_tool"
+    tool.invoke.return_value = "Total revenue: 42"
+    tool_call_response = MagicMock()
+    tool_call_response.tool_calls = [
+        {
+            "name": tool.name,
+            "args": {},
+            "id": "tool-call-1",
+        }
+    ]
+    final_response = MagicMock()
+    final_response.tool_calls = []
+    final_response.content = "Total revenue was 42."
+    llm_with_tools = MagicMock()
+    llm_with_tools.invoke.side_effect = [tool_call_response, final_response]
+    service.llm.llm = MagicMock()
+    service.llm.llm.bind_tools.return_value = llm_with_tools
+    history = [
+        {"role": "user", "content": "What was last month's revenue?"},
+        {"role": "assistant", "content": "It was 38."},
+    ]
 
-    # Verify that no assistant answer was saved
-    assert service.conversation_registry.add_message.call_count == 1
+    with patch(
+        "app.services.dataset_chat_service.create_analytics_tools",
+        return_value=[tool],
+    ):
+        result = service.chat(
+            dataset_id="dataset-id",
+            conversation_id="conversation-id",
+            user_question="What is the total revenue?",
+            analysis_result=ANALYSIS_RESULT,
+            conversation_history=history,
+        )
+
+    assert result == {
+        "dataset_id": "dataset-id",
+        "conversation_id": "conversation-id",
+        "answer": "Total revenue was 42.",
+        "tool_results": [
+            {"tool": "get_total_revenue_tool", "result": "Total revenue: 42"}
+        ],
+    }
+    tool.invoke.assert_called_once_with({})
+    first_messages = llm_with_tools.invoke.call_args_list[0].args[0]
+    assert first_messages[1].content == history[0]["content"]
+    assert first_messages[2].content == history[1]["content"]
+
+
+def test_missing_analysis_metadata_is_rejected_without_fallback():
+    service = DatasetChatService()
+
+    with pytest.raises(ValueError, match="Dataset analysis results"):
+        service.chat(
+            dataset_id="dataset-id",
+            conversation_id="conversation-id",
+            user_question="Question",
+            analysis_result={},
+            conversation_history=[],
+        )

@@ -6,7 +6,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes.datasets import router as datasets_router
+from app.api.routes.datasets import router as datasets_router, storage_client
 from app.config import settings
 from app.api.routes.conversations import router as conversations_router
 
@@ -21,9 +21,12 @@ def create_auth_service_client() -> httpx.AsyncClient:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    async with create_auth_service_client() as client:
-        app.state.auth_service_client = client
-        yield
+    try:
+        async with create_auth_service_client() as client:
+            app.state.auth_service_client = client
+            yield
+    finally:
+        storage_client.close()
 
 
 app = FastAPI(

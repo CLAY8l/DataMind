@@ -5,6 +5,8 @@ contents remain in Silo; PostgreSQL stores only ownership, lifecycle, and object
 location metadata. The existing Auth Service Alembic history is the sole
 authoritative migration history for this database. Database migrations are
 applied once as a deployment operation, not independently by each service.
+The existing database name is `DataMind`; Compose, Auth, AI, and operator
+provisioning must preserve that exact case.
 
 ## Tables and ownership
 
@@ -16,13 +18,16 @@ applied once as a deployment operation, not independently by each service.
 | `datasets` | Dataset metadata, owner, storage object keys, upload and analysis states, and JSONB analysis result | AI Assistant |
 | `conversations` | User- and dataset-associated conversations | AI Assistant |
 | `messages` | Conversation messages and response status | AI Assistant |
-| `processing_jobs` | ETL or BI processing state per dataset | The named ETL or BI service owns its job state |
+| `processing_jobs` | Reserved processing state per dataset | No ETL/BI runtime consumer is implemented in this repository |
 
-Auth tables remain in the existing `public` schema and are unchanged by the
-metadata migration. Metadata tables also use `public` for compatibility with the
-existing migration and database. Table and repository ownership are the service
-boundaries; this phase does not grant application services unrestricted access
-or add database access to AI, ETL, or BI.
+Auth and metadata tables remain in the existing `public` schema. Auth owns the
+Alembic history; Auth runtime and AI runtime use separate non-superuser roles,
+and Alembic uses a separate migration role. The AI runtime role needs
+`SELECT`, `INSERT`, and `UPDATE` only on `datasets`, `conversations`, and
+`messages`; it must not access Auth tables or `processing_jobs`. It does not
+need `DELETE` or sequence privileges. See
+`infrastructure/postgres/README.md` for manual provisioning and ownership
+preflight. Table and repository ownership remain the service boundaries.
 
 `conversations` includes both a user foreign key and a composite foreign key to
 `datasets(user_id, id)`, so the database rejects a conversation that associates
@@ -113,20 +118,30 @@ erDiagram
 - Auth remains the authority for user records and authentication. The AI
   Assistant owns dataset/conversation/message persistence; ETL and BI own
   processing-job updates for their respective service names.
-- This foundation does not replace the AI or BI JSON registries, import legacy
-  registry data, or implement service authentication. Those changes require the
-  next integration phase.
+- The AI Assistant's production dataset, conversation, and message persistence
+  uses PostgreSQL and authenticated owner-scoped repositories. Legacy JSON
+  registry modules remain available for their direct unit tests; production
+  API paths do not import legacy JSON records or fall back to JSON persistence.
+- The AI Assistant verifies bearer tokens through Auth Service and scopes every
+  dataset and conversation operation to the authenticated user. Message access
+  is scoped through the owning conversation.
 
 ## Migrations and Docker PostgreSQL
 
-From `auth-service`, configure `DATABASE_URL` and `JWT_SECRET` through the
-service environment, then inspect and apply the existing Alembic chain:
+From `auth-service`, configure the Auth runtime `DATABASE_URL` and `JWT_SECRET`
+for the API. Provide `MIGRATION_DATABASE_URL` only to the operator's Alembic
+process, then inspect and apply the existing chain:
 
 ```powershell
 alembic current
 alembic upgrade head
 alembic current
 ```
+
+The Auth container starts the API only; it does not run Alembic automatically.
+In Compose, run migrations as an explicit one-off operator process with
+`MIGRATION_DATABASE_URL`; Compose does not pass that credential to the Auth API
+container. See `auth-service/README.md` for the command.
 
 The metadata revisions follow `0001_create_auth_tables`; revision
 `0003_add_dataset_analysis_result` adds the nullable JSONB column to `datasets`.

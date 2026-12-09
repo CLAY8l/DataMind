@@ -1,16 +1,49 @@
 from logging.config import fileConfig
+import os
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
-from app.config import get_settings
-from app.database import Base
+from app.db_base import Base
 from app import models  # noqa: F401
 from app import metadata_models  # noqa: F401
 
 config = context.config
+database_url = os.getenv("MIGRATION_DATABASE_URL")
+if not database_url:
+    raise RuntimeError(
+        "MIGRATION_DATABASE_URL must be configured to run Auth Service migrations."
+    )
+try:
+    parsed_database_url = make_url(database_url)
+except ArgumentError:
+    raise RuntimeError(
+        "MIGRATION_DATABASE_URL must be a valid SQLAlchemy URL."
+    ) from None
+
+if (
+    parsed_database_url.get_backend_name() != "sqlite"
+    and parsed_database_url.username != "datamind_auth_migrator"
+):
+    raise RuntimeError(
+        "MIGRATION_DATABASE_URL must use datamind_auth_migrator."
+    )
+
+if parsed_database_url.get_backend_name() != "sqlite":
+    expected_database = os.getenv("POSTGRES_DB")
+    if not expected_database:
+        raise RuntimeError(
+            "POSTGRES_DB must be configured for PostgreSQL migrations."
+        )
+    if parsed_database_url.database != expected_database:
+        raise RuntimeError(
+            "MIGRATION_DATABASE_URL database must match POSTGRES_DB exactly."
+        )
+
 config.set_main_option(
-    "sqlalchemy.url", get_settings().database_url.replace("%", "%%")
+    "sqlalchemy.url", database_url.replace("%", "%%")
 )
 
 if config.config_file_name is not None:

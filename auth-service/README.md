@@ -16,28 +16,53 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Set `DATABASE_URL` to a PostgreSQL database and replace `JWT_SECRET` with a
-cryptographically random value of at least 32 characters. For example, generate
-one with Python:
+Set `DATABASE_URL` to the Auth runtime role and replace `JWT_SECRET` with a
+cryptographically random value of at least 32 characters. Set
+`MIGRATION_DATABASE_URL` separately for explicit Alembic commands; never pass
+that migration credential to the Auth API runtime. For example, generate
+URL-safe passwords and the JWT secret with Python:
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+The existing shared PostgreSQL database is named `DataMind`. Keep that exact
+case in both Auth and AI service DSNs; `infrastructure/.env.example` and Compose
+use `POSTGRES_DB` as the shared source.
+For local Alembic commands, set `POSTGRES_DB=DataMind` in the operator shell
+alongside the migration DSN; migrations reject a PostgreSQL DSN whose database
+does not match that value.
+
 Apply migrations and start the API:
 
 ```powershell
+# Provide MIGRATION_DATABASE_URL from an operator shell or secret store.
+# Alembic reads it explicitly; the API container receives only DATABASE_URL.
 alembic upgrade head
 python -m uvicorn app.main:app --reload --port 8001
 ```
 
-The same Alembic history also manages DataMind metadata tables. See
-`docs/database-architecture.md` for table ownership, relationships, and the
-database inspection and migration workflow.
+The same Alembic history also manages DataMind metadata tables. See the root
+`docs/database-architecture.md` and `infrastructure/postgres/README.md` for
+table ownership, runtime grants, and reviewed role provisioning.
 
 The root `infrastructure/docker-compose.yml` includes PostgreSQL and the auth
 container. Copy `infrastructure/.env.example` to `infrastructure/.env`, replace
-the database password and JWT secret, and run `docker compose up --build`.
+the database password and JWT secret. After role provisioning, run the schema
+migration as an explicit one-off operator command, supplying
+`MIGRATION_DATABASE_URL` only to that process:
+
+```powershell
+Push-Location ..\infrastructure
+docker compose run --rm -e MIGRATION_DATABASE_URL auth-service alembic upgrade head
+docker compose up --build
+Pop-Location
+```
+
+Set `MIGRATION_DATABASE_URL` in the operator shell from the approved secret
+store before running the first command, then remove it from that shell. The
+Auth API container does not run migrations at startup and does not receive this
+credential.
 Password recovery requires SMTP settings; without SMTP, the endpoint responds
 with `503` rather than claiming that a reset email was sent.
 

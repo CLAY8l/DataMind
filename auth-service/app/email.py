@@ -29,6 +29,13 @@ def send_password_reset_email(
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as client:
         if settings.smtp_starttls:
             client.starttls()
-        if settings.smtp_username and settings.smtp_password:
-            client.login(settings.smtp_username, settings.smtp_password)
+        if (
+            settings.smtp_username
+            and settings.smtp_password
+            and settings.smtp_password.get_secret_value()
+        ):
+            client.login(
+                settings.smtp_username,
+                settings.smtp_password.get_secret_value(),
+            )
         client.send_message(message)

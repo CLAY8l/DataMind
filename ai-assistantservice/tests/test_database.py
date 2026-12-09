@@ -15,12 +15,12 @@ def test_database_url_is_loaded_from_environment(monkeypatch):
 
     settings = Settings(
         _env_file=None,
-        rabbitmq_url="amqp://test",
-        s3_access_key="test",
-        s3_secret_key="test",
+        rabbitmq_url="amqp://test-user:test-password@localhost/%2F",
+        s3_access_key="test-key",
+        s3_secret_key="test-secret",
     )
 
-    assert settings.database_url == database_url
+    assert settings.database_url.get_secret_value() == database_url
 
 
 def test_engine_uses_postgresql_pool_settings(monkeypatch):

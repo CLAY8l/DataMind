@@ -23,6 +23,9 @@ def build_graph():
 
     # Node 1: Load dataset
     def load_dataset(state: DatasetAgentState):
+        if state.get("dataset") is not None:
+            return {}
+
         df = loader.load(state["file_path"])
 
         return {

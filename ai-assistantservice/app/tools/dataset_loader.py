@@ -1,4 +1,6 @@
 
+import json
+import zipfile
 from pathlib import Path
 
 import pandas as pd
@@ -48,8 +50,8 @@ class DatasetLoader:
                 f"{settings.max_upload_size_mb} MB"
             )
 
-        # 4. Load the dataset
         try:
+            self._validate_file_content(path, extension)
 
             if extension == ".csv":
                 df = pd.read_csv(path)
@@ -76,3 +78,42 @@ class DatasetLoader:
             raise ValueError(
                 f"Could not load dataset: {error}"
             ) from error
+
+    def _validate_file_content(self, path: Path, extension: str) -> None:
+        with path.open("rb") as file:
+            prefix = file.read(8192)
+
+        if not prefix:
+            raise ValueError("Dataset is empty.")
+
+        if extension == ".csv":
+            if prefix.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")):
+                raise ValueError("File content does not match the CSV extension.")
+
+            if b"\x00" in prefix:
+                raise ValueError("CSV file contains binary data.")
+
+            if prefix.lstrip().startswith((b"{", b"[")):
+                try:
+                    with path.open("r", encoding="utf-8-sig") as file:
+                        json.load(file)
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    pass
+                else:
+                    raise ValueError("JSON content does not match the CSV extension.")
+
+        elif extension == ".xlsx":
+            with zipfile.ZipFile(path) as workbook:
+                entries = workbook.infolist()
+                if (
+                    len(entries) > 10_000
+                    or sum(entry.file_size for entry in entries) > 256 * 1024 * 1024
+                    or "[Content_Types].xml" not in workbook.namelist()
+                    or "xl/workbook.xml" not in workbook.namelist()
+                    or workbook.testzip() is not None
+                ):
+                    raise ValueError("XLSX workbook is invalid or too large.")
+
+        elif extension == ".xls":
+            if not prefix.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+                raise ValueError("File content does not match the XLS extension.")
