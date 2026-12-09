@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Set bootstrap POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set bootstrap POSTGRES_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -29,6 +29,7 @@ services:
       APP_NAME: DataMind Auth Service
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
       DATABASE_URL: postgresql+psycopg://${AUTH_DB_USER:?Set AUTH_DB_USER}:${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${AUTH_MIGRATOR_USER:?Set AUTH_MIGRATOR_USER}:${AUTH_MIGRATOR_PASSWORD:?Set AUTH_MIGRATOR_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET}
       REFRESH_COOKIE_SECURE: "false"
       REFRESH_COOKIE_SAMESITE: lax
@@ -75,6 +76,42 @@ services:
     command: server /data --console-address ":9001"
     volumes:
       - minio_data:/data
+    restart: unless-stopped
+
+  etl-service:
+    build:
+      context: ../etl-service
+    container_name: datamind-etl-service
+    environment:
+      ETL_RABBITMQ_URL: ${ETL_RABBITMQ_URL:?Set ETL_RABBITMQ_URL}
+      ETL_MINIO_ENDPOINT: minio:9000
+      ETL_MINIO_ACCESS_KEY: ${ETL_MINIO_ACCESS_KEY:?Set ETL_MINIO_ACCESS_KEY}
+      ETL_MINIO_SECRET_KEY: ${ETL_MINIO_SECRET_KEY:?Set ETL_MINIO_SECRET_KEY}
+      ETL_MINIO_BUCKET: datamind-datasets
+      ETL_MINIO_SECURE: "false"
+      ETL_BI_SERVICE_BASE_URL: ${ETL_BI_SERVICE_BASE_URL:?Set ETL_BI_SERVICE_BASE_URL}
+      ETL_TEMP_DIR: /tmp/datamind-etl
+      ETL_MAX_DATASET_SIZE_MB: "200"
+      ETL_MAX_GOLD_SIZE_MB: "90"
+      ETL_MAX_ROWS: "2000000"
+      ETL_LOG_LEVEL: INFO
+    ports:
+      - "127.0.0.1:8003:8003"
+    depends_on:
+      rabbitmq:
+        condition: service_started
+      minio:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/ready', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
 
 volumes:

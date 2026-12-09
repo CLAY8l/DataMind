@@ -35,7 +35,7 @@ def create_session_factory(bind: Engine | None) -> sessionmaker[Session]:
 
 
 engine: Engine | None = (
-    create_database_engine(settings.database_url) if settings.database_url else None
+    create_database_engine() if settings.database_url is not None else None
 )
 SessionLocal = create_session_factory(engine)
 

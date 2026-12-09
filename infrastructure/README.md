@@ -14,9 +14,12 @@ Because the publisher declares `datamind.events` on each publish, it needs
 `^datamind\.events$` for both); it does not need `read` permission. Do not use
 the default administrator identity in `RABBITMQ_URL`. The publisher declares a
 durable topic exchange, sends persistent messages, enables publisher confirms,
-and uses mandatory routing. No consumer is present in this repository, so the
-existence, durability, and acknowledgement behavior of a bound queue must be
-verified with the separately operated consumer.
+and uses mandatory routing. The ETL Service declares a durable queue bound to
+`dataset.prepared`, with a TTL retry queue and durable dead-letter queue. Give
+its separate runtime identity configure/read permissions for its queues and
+exchange, consume permission on the main queue, and write permission for the
+retry queue. Configure `ETL_RABBITMQ_URL` in `.env`; do not reuse the broker
+administrator or AI publisher identity.
 
 The optional `ai-assistantservice/scripts/test_rabbitmq.py` diagnostic creates
 and binds a temporary queue, so it needs a separate short-lived diagnostic
@@ -42,6 +45,13 @@ check buckets during uploads. Configure `S3_ENDPOINT`, `S3_BUCKET`,
 `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_SECURE`, and the connect/read timeout
 settings in the AI Assistant's own runtime environment.
 
+Create a separate ETL MinIO identity. It needs reads under `prepared/*`,
+writes under `bronze/*`, `silver/*`, `quarantine/*`, `gold/*`, and `etl/*`, and
+the bucket-level permission used by ETL readiness checks. Configure
+`ETL_MINIO_ACCESS_KEY` and `ETL_MINIO_SECRET_KEY`; never use the Silo root
+identity. The ETL worker stores the raw prepared bytes in Bronze and registers
+the Gold object with BI only after its upload succeeds.
+
 Production deployments must use TLS for PostgreSQL, AMQPS for RabbitMQ, HTTPS
 for Auth Service, and TLS for Silo. Store runtime credentials in the
 deployment's secret manager or supported file-secret mechanism, not in source
@@ -57,9 +67,12 @@ remove only the deterministic keys generated for that dataset UUID, including
 an upload call that may have succeeded remotely before timing out. If
 publishing or the final database commit fails, it retains the objects because
 the broker may have accepted the event before a timeout or connection loss.
-There is no transactional outbox or reconciliation worker. A future reliability
-change should use an outbox and an idempotent consumer keyed by `event_id` and
-`dataset_id`; do not infer ETL completion from this event.
+There is no transactional outbox or reconciliation worker. The ETL consumer
+uses deterministic stage keys and a MinIO completion manifest keyed by
+`dataset_id`; it acknowledges only after processing and BI registration. A
+crash after BI registration can repeat registration, which updates the BI
+registry entry keyed by dataset ID. This is at-least-once delivery, not
+exactly-once processing; do not infer ETL completion from the prepared event.
 
 Publisher confirms indicate broker acceptance, not consumer processing. A
 durable exchange and persistent message are not sufficient to guarantee

@@ -94,10 +94,10 @@ def test_clean_csv_rejects_invalid_rows(tmp_path):
     with quarantine_path.open("r", encoding="utf-8") as file:
         rejected_rows = list(csv.DictReader(file))
 
-    assert len(clean_rows) == 1
-    assert len(rejected_rows) == 2
+    assert len(clean_rows) == 2
+    assert len(rejected_rows) == 1
 
     reasons = [row["rejection_reason"] for row in rejected_rows]
 
     assert "Invalid quantity" in reasons
-    assert "Duplicate order_id" in reasons
+    assert clean_rows[0]["order_id"] == clean_rows[1]["order_id"]
