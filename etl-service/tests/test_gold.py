@@ -41,3 +41,13 @@ def test_create_gold_dataset(tmp_path):
 
     # First order: 750 * 1 * (1 - 0.10) = 675
     assert float(rows[0]["line_total"]) == 675.0
+
+
+def test_gold_preserves_existing_line_total_for_generic_dataset(tmp_path):
+    source = tmp_path / "source.csv"
+    source.write_text("product,line_total\nitem,12.5\n", encoding="utf-8")
+    output = create_gold_dataset(str(source), str(tmp_path / "gold"))
+
+    with output.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert rows == [{"product": "item", "line_total": "12.5"}]
