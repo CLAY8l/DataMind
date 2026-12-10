@@ -18,13 +18,17 @@ export const biClient = axios.create({
   baseURL: import.meta.env.VITE_BI_API_URL || "http://localhost:8002",
 });
 
+export const etlClient = axios.create({
+  baseURL: import.meta.env.VITE_ETL_API_URL || "http://localhost:8003",
+});
+
 let accessToken: string | null = null;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
-for (const client of [authClient, aiClient, biClient]) {
+for (const client of [authClient, aiClient, biClient, etlClient]) {
   client.interceptors.request.use((config) => {
     if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
     return config;
@@ -34,7 +38,7 @@ for (const client of [authClient, aiClient, biClient]) {
 let refreshRequest: Promise<string | null> | null = null;
 const retriedRequests = new WeakSet<object>();
 
-for (const client of [aiClient, biClient]) {
+for (const client of [aiClient, biClient, etlClient]) {
   client.interceptors.response.use(
     (response) => response,
     async (error: unknown) => {

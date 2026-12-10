@@ -7,6 +7,29 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def parse_cors_origins(value: str) -> list[str]:
+    origins = [
+        origin.strip().rstrip("/")
+        for origin in value.split(",")
+        if origin.strip()
+    ]
+    if not origins or "*" in origins:
+        raise ValueError("ETL_CORS_ORIGINS must contain explicit origins")
+    for origin in origins:
+        parsed = urlsplit(origin)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+            or parsed.username
+            or parsed.password
+        ):
+            raise ValueError("ETL_CORS_ORIGINS must contain HTTP(S) origins")
+    return origins
+
+
 class Settings(BaseSettings):
     rabbitmq_url: SecretStr
     rabbitmq_exchange: str = "datamind.events"
@@ -31,6 +54,9 @@ class Settings(BaseSettings):
     bi_service_base_url: str = "http://bi-service:8002"
     bi_timeout_seconds: float = Field(default=10, gt=0)
     bi_max_retries: int = Field(default=3, ge=1, le=10)
+    ai_service_base_url: str = "http://localhost:8000"
+    ai_service_timeout_seconds: float = Field(default=5, gt=0)
+    cors_origins: str = "http://localhost:5173"
     temp_dir: Path = Path("/tmp/datamind-etl")
     max_dataset_size_mb: int = Field(default=200, gt=0)
     max_gold_size_mb: int = Field(default=90, gt=0)
@@ -103,6 +129,24 @@ class Settings(BaseSettings):
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("ETL_BI_SERVICE_BASE_URL must be an HTTP(S) URL")
         return value.rstrip("/")
+
+    @field_validator("ai_service_base_url")
+    @classmethod
+    def validate_ai_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("ETL_AI_SERVICE_BASE_URL must be an HTTP(S) URL")
+        return value.rstrip("/")
+
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_cors_origins(cls, value: str) -> str:
+        origins = parse_cors_origins(value)
+        return ",".join(origins)
+
+    @property
+    def allowed_cors_origins(self) -> list[str]:
+        return parse_cors_origins(self.cors_origins)
 
     @field_validator("minio_bucket")
     @classmethod

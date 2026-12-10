@@ -4,6 +4,7 @@ import {
   Bot,
   CircleHelp,
   Database,
+  Download,
   FileSpreadsheet,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -18,6 +19,7 @@ import {
   LoadingState,
 } from "../../components/ui/feedback";
 import { useDatasets } from "../../contexts/DatasetContext";
+import { DatasetProcessingCard } from "../../components/datasets/DatasetProcessing";
 import {
   getDatasetAnalysis,
   getDatasetOverview,
@@ -28,15 +30,18 @@ import type {
   DatasetOverview,
 } from "../../types/datasets";
 import { formatDate, formatNumber } from "../../utils/format";
+import { exportExcelReport, exportPdfReport } from "../../utils/reports";
 
 export function DatasetDetailsPage() {
   const { datasetId = "" } = useParams();
-  const { findDataset } = useDatasets();
+  const { findDataset, pipelineRecords } = useDatasets();
   const dataset = findDataset(datasetId);
   const [overview, setOverview] = useState<DatasetOverview | null>(null);
   const [analysis, setAnalysis] = useState<DatasetAnalysisRecord | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -58,6 +63,24 @@ export function DatasetDetailsPage() {
       active = false;
     };
   }, [datasetId]);
+
+  async function exportDataset(format: "xlsx" | "pdf") {
+    if (!overview) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      const name = dataset?.name ?? datasetId;
+      if (format === "xlsx") {
+        await exportExcelReport(name, overview);
+      } else {
+        await exportPdfReport(name, overview);
+      }
+    } catch (reason) {
+      setExportError(reason instanceof Error ? reason.message : "Report export failed.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   if (loading) return <LoadingState label="Loading dataset profile..." />;
 
@@ -89,13 +112,44 @@ export function DatasetDetailsPage() {
               <BarChart3 className="h-4 w-4" />
               Open dashboard
             </ButtonLink>
+            <button
+              type="button"
+              disabled={exporting || !overview}
+              onClick={() => void exportDataset("xlsx")}
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" />
+              Excel
+            </button>
+            <button
+              type="button"
+              disabled={exporting || !overview}
+              onClick={() => void exportDataset("pdf")}
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" />
+              PDF
+            </button>
           </div>
         }
       />
+      {dataset && (
+        <div className="mb-5">
+          <DatasetProcessingCard
+            dataset={dataset}
+            record={pipelineRecords[dataset.dataset_id]}
+          />
+        </div>
+      )}
       {error ? (
         <ErrorState message={error} />
       ) : overview ? (
         <>
+          {exportError && (
+            <div role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {exportError}
+            </div>
+          )}
           <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
               {

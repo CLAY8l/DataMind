@@ -2,6 +2,7 @@ import asyncio
 import shutil
 from pathlib import Path
 
+from app.integrations.bi_client import BIUnavailable
 from app.messaging.schemas import DatasetPreparedEvent
 from app.pipeline import Pipeline, TransientProcessingError, object_keys
 from app.storage.minio_client import StorageUnavailable
@@ -43,6 +44,11 @@ class FakeBI:
     async def register_dataset(self, **kwargs):
         self.registrations.append(kwargs)
         return {"dataset_id": kwargs["dataset_id"]}
+
+
+class FailingBI:
+    async def register_dataset(self, **kwargs):
+        raise BIUnavailable("BI service unavailable")
 
 
 def make_event():
@@ -88,6 +94,8 @@ def test_pipeline_runs_all_stages_then_registers_bi(tmp_path, etl_settings):
     assert keys["quarantine"] in storage.uploaded
     assert keys["gold"] in storage.uploaded
     assert storage.manifest[keys["manifest"]]["status"] == "completed"
+    assert storage.manifest[keys["manifest"]]["prepared_rows"] == 2
+    assert storage.manifest[keys["manifest"]]["prepared_columns"] == 7
     assert bi.registrations[0]["bucket"] == "datamind-datasets"
     assert bi.registrations[0]["object_key"] == keys["gold"]
 
@@ -124,6 +132,35 @@ def test_pipeline_stops_before_gold_and_bi_when_silver_upload_fails(
         raise AssertionError("Silver upload failure should fail the pipeline")
     assert keys["gold"] not in storage.uploaded
     assert not bi.registrations
+
+
+def test_pipeline_failure_preserves_last_checkpoint_and_quality(
+    tmp_path, etl_settings
+):
+    source = tmp_path / "prepared.csv"
+    source.write_text(
+        "order_id,unit_price,quantity,discount\n"
+        "order-1,10,2,0.1\n"
+        "order-2,5,1,0\n",
+        encoding="utf-8",
+    )
+    storage = FakeStorage(source)
+    pipeline = Pipeline(etl_settings, storage, FailingBI())
+
+    try:
+        asyncio.run(pipeline.process(make_event()))
+    except TransientProcessingError:
+        pass
+    else:
+        raise AssertionError("BI registration failure should fail the pipeline")
+
+    manifest_key = object_keys("dataset-1", "prepared_dataset.csv")["manifest"]
+    manifest = storage.manifest[manifest_key]
+    assert manifest["status"] == "failed"
+    assert manifest["stage"] == "gold"
+    assert manifest["quality"]["input_rows"] == 2
+    assert manifest["gold_profile"]["rows"] == 2
+    assert manifest["failed_at"]
 
 
 def test_object_keys_are_dataset_specific():

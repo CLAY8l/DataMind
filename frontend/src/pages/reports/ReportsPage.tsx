@@ -1,4 +1,4 @@
-import { Download, FileChartColumn, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { Download, FileChartColumn, FileSpreadsheet, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CategoryBarChart, CategoryPieChart } from "../../components/charts/CategoryCharts";
@@ -12,6 +12,7 @@ import { getApiError } from "../../services/api/errors";
 import { getDatasetReport } from "../../services/datasets/datasetService";
 import type { DatasetReport } from "../../types/datasets";
 import { formatNumber } from "../../utils/format";
+import { exportExcelReport, exportPdfReport } from "../../utils/reports";
 
 export function ReportsPage() {
   const { datasets } = useDatasets();
@@ -21,6 +22,9 @@ export function ReportsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   useEffect(() => {
     if (!datasets.length) {
@@ -55,17 +59,25 @@ export function ReportsPage() {
     };
   }, [datasetId, reloadKey]);
 
-  function downloadReport() {
+  async function downloadReport(format: "xlsx" | "pdf") {
     if (!report) return;
-    const file = new Blob([JSON.stringify(report, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(file);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `datamind-report-${datasetId}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    setExportError("");
+    try {
+      const name =
+        datasets.find((dataset) => dataset.dataset_id === datasetId)?.name ??
+        datasetId;
+      if (format === "xlsx") {
+        await exportExcelReport(name, report, report);
+      } else {
+        await exportPdfReport(name, report, report);
+      }
+      setExportOpen(false);
+    } catch (reason) {
+      setExportError(reason instanceof Error ? reason.message : "Report export failed.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -89,9 +101,9 @@ export function ReportsPage() {
                   </option>
                 ))}
               </select>
-              <Button variant="outline" disabled={!report} onClick={downloadReport}>
+              <Button variant="outline" disabled={!report} onClick={() => setExportOpen(true)}>
                 <Download className="h-4 w-4" />
-                Export JSON
+                Export report
               </Button>
             </div>
           ) : undefined
@@ -219,6 +231,52 @@ export function ReportsPage() {
           )}
         </>
       ) : null}
+      {exportOpen && report && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Export report</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Choose a format for the live BI report.
+                </p>
+              </div>
+              <button
+                onClick={() => setExportOpen(false)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
+                aria-label="Close export dialog"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {exportError && (
+              <div role="alert" className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                {exportError}
+              </div>
+            )}
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button
+                disabled={exporting}
+                onClick={() => void downloadReport("xlsx")}
+                className="rounded-xl border border-slate-200 p-4 text-left hover:border-brand-300 hover:bg-brand-50/40 disabled:opacity-50"
+              >
+                <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+                <span className="mt-3 block text-sm font-semibold text-slate-800">Excel</span>
+                <span className="mt-1 block text-xs text-slate-500">Professional .xlsx workbook</span>
+              </button>
+              <button
+                disabled={exporting}
+                onClick={() => void downloadReport("pdf")}
+                className="rounded-xl border border-slate-200 p-4 text-left hover:border-brand-300 hover:bg-brand-50/40 disabled:opacity-50"
+              >
+                <FileChartColumn className="h-5 w-5 text-rose-600" />
+                <span className="mt-3 block text-sm font-semibold text-slate-800">PDF</span>
+                <span className="mt-1 block text-xs text-slate-500">Presentation-ready .pdf report</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

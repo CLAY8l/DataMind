@@ -11,7 +11,7 @@ import { Input } from "../../components/ui/input";
 import { useDatasets } from "../../contexts/DatasetContext";
 
 export function DatasetsPage() {
-  const { datasets, addDataset } = useDatasets();
+  const { datasets, addDataset, storageError } = useDatasets();
   const [search, setSearch] = useState("");
   const [uploadOpen, setUploadOpen] = useState(datasets.length === 0);
   const filtered = useMemo(() => {
@@ -41,6 +41,11 @@ export function DatasetsPage() {
         }
       />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.8fr)]">
+        {storageError && (
+          <div role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 xl:col-span-2">
+            {storageError}
+          </div>
+        )}
         <Card className="overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between pb-4">
             <div>
@@ -78,9 +83,9 @@ export function DatasetsPage() {
             <DatasetTable datasets={filtered} />
           )}
           <div className="border-t border-slate-100 px-5 py-3 text-[11px] leading-5 text-slate-400">
-            Dataset discovery is not yet exposed by the backend. Successfully
-            registered datasets are listed locally in this browser; upload again
-            from another device to add them there.
+            Dataset discovery is not available in the current services. This
+            list is stored in this browser; pipeline status is fetched from the
+            ETL service when available.
           </div>
         </Card>
         {uploadOpen ? (
@@ -104,6 +109,7 @@ export function DatasetsPage() {
             </CardHeader>
             <CardContent>
               <UploadDataset
+                onPrepared={addDataset}
                 onUploaded={(dataset) => {
                   addDataset(dataset);
                 }}

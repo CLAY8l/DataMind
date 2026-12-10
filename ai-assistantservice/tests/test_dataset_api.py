@@ -458,6 +458,25 @@ def test_get_dataset_is_owner_scoped_and_hides_local_paths(dataset_api):
     assert other_owner_response.json()["detail"] == "Dataset not found."
 
 
+def test_dataset_access_check_is_owner_scoped(dataset_api):
+    dataset_id = create_completed_dataset(dataset_api["engine"], OWNER_ID)
+
+    owner_response = dataset_api["client"].get(
+        f"/api/v1/datasets/{dataset_id}/access"
+    )
+    assert owner_response.status_code == 204
+    assert owner_response.content == b""
+
+    dataset_api["current_owner"]["id"] = OTHER_OWNER_ID
+    other_owner_response = dataset_api["client"].get(
+        f"/api/v1/datasets/{dataset_id}/access"
+    )
+    assert other_owner_response.status_code == 403
+    assert other_owner_response.json()["detail"] == (
+        "You do not have access to this dataset."
+    )
+
+
 def test_upload_rejects_oversized_stream_and_cleans_temporary_files(
     dataset_api, monkeypatch
 ):
@@ -582,12 +601,17 @@ def test_dataset_endpoints_reject_missing_and_invalid_authentication(
 
     with TestClient(main.app) as client:
         missing = client.get("/api/v1/datasets/any-id")
+        missing_access = client.get("/api/v1/datasets/any-id/access")
         missing_upload = client.post(
             "/api/v1/datasets/analyze",
             files={"file": ("orders.csv", b"revenue\n10\n", "text/csv")},
         )
         invalid = client.get(
             "/api/v1/datasets/any-id",
+            headers={"Authorization": "Bearer invalid-token"},
+        )
+        invalid_access = client.get(
+            "/api/v1/datasets/any-id/access",
             headers={"Authorization": "Bearer invalid-token"},
         )
         invalid_upload = client.post(
@@ -597,6 +621,8 @@ def test_dataset_endpoints_reject_missing_and_invalid_authentication(
         )
 
     assert missing.status_code == 401
+    assert missing_access.status_code == 401
     assert missing_upload.status_code == 401
     assert invalid.status_code == 401
+    assert invalid_access.status_code == 401
     assert invalid_upload.status_code == 401

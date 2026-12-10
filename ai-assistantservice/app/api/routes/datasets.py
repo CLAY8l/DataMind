@@ -4,7 +4,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+)
 from sqlalchemy.orm import Session
 
 from app.agents.dataset_agent import DatasetAgent
@@ -180,7 +187,6 @@ async def analyze_dataset(
             "upload_status": "pending",
             "analysis_status": "processing",
         }
-
         try:
             DatasetRepository(db).create(owner_id, initial_values)
             db.commit()

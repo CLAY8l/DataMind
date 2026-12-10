@@ -60,6 +60,16 @@ const ReportsPage = lazy(() =>
     default: module.ReportsPage,
   })),
 );
+const ETLPipelinesPage = lazy(() =>
+  import("../pages/pipelines/ETLPipelinesPage").then((module) => ({
+    default: module.ETLPipelinesPage,
+  })),
+);
+const SettingsPage = lazy(() =>
+  import("../pages/settings/SettingsPage").then((module) => ({
+    default: module.SettingsPage,
+  })),
+);
 
 function withLoading(element: ReactNode) {
   return (
@@ -94,8 +104,10 @@ export const router = createBrowserRouter([
           { path: "/datasets", element: withLoading(<DatasetsPage />) },
           { path: "/datasets/:datasetId", element: withLoading(<DatasetDetailsPage />) },
           { path: "/assistant", element: withLoading(<AssistantPage />) },
+          { path: "/pipelines", element: withLoading(<ETLPipelinesPage />) },
           { path: "/dashboard", element: withLoading(<DashboardPage />) },
           { path: "/reports", element: withLoading(<ReportsPage />) },
+          { path: "/settings", element: withLoading(<SettingsPage />) },
           { path: "*", element: withLoading(<NotFoundPage />) },
         ],
       },

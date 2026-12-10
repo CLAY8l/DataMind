@@ -1,10 +1,11 @@
 # DataMind ETL Service
 
-The ETL Service is an independent Python 3.12 worker and FastAPI health
-surface. It consumes `dataset.prepared` from RabbitMQ, runs local Python
+The ETL Service is an independent Python 3.12 worker and FastAPI API. It
+consumes `dataset.prepared` from RabbitMQ, runs local Python
 transformations, stores stage outputs in Silo/MinIO, and registers the Gold
-CSV with the BI Service. It does not depend on Airflow, Prefect, Dagster, a
-database, or the AI Assistant being online after publication.
+CSV with the BI Service. The worker does not need the AI Assistant after event
+publication; status requests use it for authenticated ownership verification.
+The service does not depend on Airflow, Prefect, Dagster, or a database.
 
 ## Architecture
 
@@ -18,8 +19,28 @@ RabbitMQ consumer -> Pipeline -> Bronze -> Silver -> Gold -> MinIO -> BI API
 bounded retry, and dead-letter routing. `app/pipeline.py` coordinates stages
 and records status. Transformation functions remain in `bronze.py`, `silver.py`,
 `gold.py`, and `analytics.py`; MinIO and BI HTTP code are isolated under
-`storage/` and `integrations/`. `app/main.py` starts the consumer with the
-FastAPI lifespan and exposes `/health` and `/ready`.
+`storage/` and `integrations/`. `app/main.py` starts the consumer with the FastAPI lifespan and exposes
+`/health`, `/ready`, and an authenticated
+`GET /api/v1/pipelines/{dataset_id}` status endpoint.
+
+The status endpoint reads `etl/{dataset_id}/manifest.json` from Silo. It
+forwards the caller's Bearer token to the AI Assistant's authenticated dataset
+access check before returning a manifest, so dataset ownership is verified by
+the service that owns the dataset registry. Configure
+`ETL_AI_SERVICE_BASE_URL` to an address reachable from the ETL process. Existing
+manifests remain readable; optional fields absent from older manifests are
+omitted from the response.
+
+Browser access is restricted by `ETL_CORS_ORIGINS`, a comma-separated list of
+explicit frontend origins. It defaults to `http://localhost:5173` and does not
+allow wildcard origins or credentialed cross-origin requests. Configure the
+production frontend origin(s) in deployment.
+
+The status endpoint returns 200 with the available manifest fields, 401 for a
+missing/invalid access token, 403 when the user does not own the dataset, 404
+when an owned dataset has no manifest, 502 for malformed stored manifests, and
+503 when the ownership or Silo service is unavailable. Legacy manifests are
+accepted; missing optional metrics are omitted.
 
 ## Directory structure
 
@@ -149,6 +170,8 @@ environment or `.env`. `.env.example` contains placeholders only.
 | `ETL_MINIO_ENDPOINT`, `ETL_MINIO_ACCESS_KEY`, `ETL_MINIO_SECRET_KEY` | Silo connection |
 | `ETL_MINIO_BUCKET`, `ETL_MINIO_SECURE` | Output bucket and TLS mode |
 | `ETL_BI_SERVICE_BASE_URL`, `ETL_BI_TIMEOUT_SECONDS`, `ETL_BI_MAX_RETRIES` | BI handoff |
+| `ETL_AI_SERVICE_BASE_URL`, `ETL_AI_SERVICE_TIMEOUT_SECONDS` | Authenticated dataset ownership checks for status requests |
+| `ETL_CORS_ORIGINS` | Comma-separated explicit browser origins allowed to call the ETL API |
 | `ETL_TEMP_DIR`, `ETL_MAX_DATASET_SIZE_MB`, `ETL_MAX_GOLD_SIZE_MB`, `ETL_MAX_ROWS` | Local processing bounds |
 | `ETL_LOG_LEVEL` | Application log threshold |
 
@@ -191,6 +214,12 @@ bucket exists. `/health` only indicates that the API process is running.
   network and ensure BI's Silo identity can read the Gold prefix. BI's existing
   maximum download size must also accommodate the Gold output; ETL defaults to
   a 90 MiB Gold cap against BI's current 100 MiB default.
+- **Status requests return 401/403:** ensure the browser has a valid DataMind
+  access token and the authenticated user owns the dataset in the AI Assistant
+  registry.
+- **Status requests fail from the browser:** verify the frontend origin is
+  listed in `ETL_CORS_ORIGINS` and `ETL_AI_SERVICE_BASE_URL` is reachable from
+  the ETL container.
 - **No messages arrive:** verify the Assistant publisher and ETL share the
   broker/vhost and that the exchange/routing key match exactly.
 

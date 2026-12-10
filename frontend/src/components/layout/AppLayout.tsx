@@ -2,13 +2,14 @@ import {
   BarChart3,
   Bot,
   ChevronDown,
-  Command,
   Database,
   FileChartColumn,
+  GitBranch,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
+  Settings,
   Sun,
   X,
 } from "lucide-react";
@@ -23,8 +24,10 @@ const navigation = [
   { label: "Overview", to: "/", icon: LayoutDashboard },
   { label: "Datasets", to: "/datasets", icon: Database },
   { label: "AI Assistant", to: "/assistant", icon: Bot },
+  { label: "ETL Pipelines", to: "/pipelines", icon: GitBranch },
   { label: "BI Dashboard", to: "/dashboard", icon: BarChart3 },
   { label: "Reports", to: "/reports", icon: FileChartColumn },
+  { label: "Settings", to: "/settings", icon: Settings },
 ];
 
 export function AppLayout() {
@@ -81,15 +84,6 @@ export function AppLayout() {
             </nav>
           </div>
           <div className="mt-auto p-4">
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-              <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-200">
-                <Command className="h-3.5 w-3.5 text-violet-300" />
-                Data workspace
-              </div>
-              <p className="text-[11px] leading-5 text-slate-400">
-                Analyze and explore your business data in one place.
-              </p>
-            </div>
             <p className="mt-4 px-2 text-[10px] text-slate-600">DATAMIND · 1.0</p>
           </div>
         </aside>
@@ -148,11 +142,6 @@ export function AppLayout() {
               </button>
               <div className="hidden text-sm font-semibold text-slate-800 dark:text-slate-100 sm:block">
                 {title}
-              </div>
-              <span className="hidden h-4 w-px bg-slate-200 sm:block" />
-              <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                All systems operational
               </div>
               <div className="lg:hidden">
                 <Brand />

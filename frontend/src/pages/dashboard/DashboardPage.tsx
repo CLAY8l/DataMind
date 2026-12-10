@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, Database, RefreshCw, TrendingUp } from "lucide-react";
+import { BarChart3, CalendarDays, Database, Download, RefreshCw, TrendingUp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CategoryBarChart, CategoryPieChart } from "../../components/charts/CategoryCharts";
@@ -16,6 +16,7 @@ import {
   getDatasetTrends,
 } from "../../services/datasets/datasetService";
 import type { DatasetOverview, DatasetReport } from "../../types/datasets";
+import { exportExcelReport, exportPdfReport } from "../../utils/reports";
 
 type Interval = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -36,6 +37,8 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   useEffect(() => {
     if (!datasets.length) {
@@ -98,6 +101,26 @@ export function DashboardPage() {
     };
   }, [datasetId, dateColumn, interval, metricColumn]);
 
+  async function exportDashboard(format: "xlsx" | "pdf") {
+    if (!overview || !report) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      const name =
+        datasets.find((dataset) => dataset.dataset_id === datasetId)?.name ??
+        datasetId;
+      if (format === "xlsx") {
+        await exportExcelReport(name, overview, report);
+      } else {
+        await exportPdfReport(name, overview, report);
+      }
+    } catch (reason) {
+      setExportError(reason instanceof Error ? reason.message : "Report export failed.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const dateColumns = useMemo(
     () =>
       overview?.columns
@@ -119,20 +142,38 @@ export function DashboardPage() {
         description="Explore KPIs, category breakdowns, and time trends calculated from your registered datasets."
         action={
           datasets.length > 0 ? (
-            <div className="relative min-w-48">
-              <Database className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <select
-                aria-label="Select dashboard dataset"
-                value={datasetId}
-                onChange={(event) => setDatasetId(event.target.value)}
-                className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 focus:border-brand-500 focus:outline-none"
+            <div className="flex flex-wrap gap-2">
+              <div className="relative min-w-48">
+                <Database className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <select
+                  aria-label="Select dashboard dataset"
+                  value={datasetId}
+                  onChange={(event) => setDatasetId(event.target.value)}
+                  className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 focus:border-brand-500 focus:outline-none"
+                >
+                  {datasets.map((dataset) => (
+                    <option key={dataset.dataset_id} value={dataset.dataset_id}>
+                      {dataset.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                variant="outline"
+                disabled={!report || exporting}
+                onClick={() => void exportDashboard("xlsx")}
               >
-                {datasets.map((dataset) => (
-                  <option key={dataset.dataset_id} value={dataset.dataset_id}>
-                    {dataset.name}
-                  </option>
-                ))}
-              </select>
+                <Download className="h-4 w-4" />
+                Excel
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!report || exporting}
+                onClick={() => void exportDashboard("pdf")}
+              >
+                <Download className="h-4 w-4" />
+                PDF
+              </Button>
             </div>
           ) : undefined
         }
@@ -164,6 +205,11 @@ export function DashboardPage() {
         />
       ) : report ? (
         <>
+          {exportError && (
+            <div role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {exportError}
+            </div>
+          )}
           {error && (
             <div role="alert" className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
               Trend request failed: {error}

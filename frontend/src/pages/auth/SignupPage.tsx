@@ -41,14 +41,14 @@ export function SignupPage() {
 
   return (
     <>
-      <div className="mb-7 flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
+      <div className="mb-6 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#edf8f5] text-brand-600">
         <UserRoundPlus className="h-5 w-5" />
       </div>
       <h1 className="text-[28px] font-bold tracking-tight text-slate-950">
         Create your account
       </h1>
-      <p className="mt-2 text-sm leading-6 text-slate-500">
-        Start finding the story in your data.
+      <p className="mt-2 text-sm text-slate-500">
+        Create your workspace.
       </p>
       <form className="mt-7 space-y-4" onSubmit={submit}>
         <Field label="Full name" htmlFor="full-name">

@@ -9,6 +9,35 @@ export interface DatasetSummary {
   description: string;
 }
 
+export interface PipelineExecution {
+  dataset_id: string;
+  status: "processing" | "completed" | "failed";
+  stage?: string;
+  file_name?: string;
+  event_id?: string;
+  started_at?: string;
+  completed_at?: string;
+  failed_at?: string;
+  prepared_rows?: number;
+  prepared_columns?: number;
+  error?: string;
+  quality?: Record<string, unknown>;
+  gold_profile?: Record<string, unknown>;
+  outputs?: Record<string, string>;
+  kpis?: Record<string, number> | null;
+}
+
+export interface PipelineStatusIssue {
+  kind:
+    | "not_found"
+    | "unauthorized"
+    | "forbidden"
+    | "server_error"
+    | "invalid_response"
+    | "unavailable";
+  message: string;
+}
+
 export interface DatasetProfileColumn {
   name: string;
   dtype: string;

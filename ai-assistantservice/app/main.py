@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.datasets import router as datasets_router, storage_client
+from app.api.routes.dataset_access import router as dataset_access_router
 from app.config import settings
 from app.api.routes.conversations import router as conversations_router
 
@@ -50,6 +51,10 @@ app.add_middleware(
 # Register API routes
 app.include_router(
     datasets_router,
+    prefix="/api/v1"
+)
+app.include_router(
+    dataset_access_router,
     prefix="/api/v1"
 )
 app.include_router(
