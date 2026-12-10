@@ -1,18 +1,21 @@
 import { ArrowUpRight, Database, FileSpreadsheet } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useDatasets } from "../../contexts/DatasetContext";
 import type { DatasetSummary } from "../../types/datasets";
 import { formatDate, formatNumber } from "../../utils/format";
 import { Badge } from "../ui/badge";
+import { ProcessingStatusBadge } from "./DatasetProcessing";
 
 export function DatasetTable({
   datasets,
 }: {
   datasets: DatasetSummary[];
 }) {
+  const { pipelineRecords } = useDatasets();
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[690px]">
+        <table className="w-full min-w-[780px]">
           <thead>
             <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400">
               <th className="px-5 py-3.5">Dataset</th>
@@ -20,6 +23,7 @@ export function DatasetTable({
               <th className="px-4 py-3.5 text-right">Rows</th>
               <th className="px-4 py-3.5 text-right">Columns</th>
               <th className="px-4 py-3.5">Uploaded</th>
+              <th className="px-4 py-3.5">Processing</th>
               <th className="px-4 py-3.5" />
             </tr>
           </thead>
@@ -61,6 +65,9 @@ export function DatasetTable({
                 <td className="px-4 py-4 text-sm text-slate-500">
                   {formatDate(dataset.uploaded_at)}
                 </td>
+                <td className="px-4 py-4">
+                  <ProcessingStatusBadge record={pipelineRecords[dataset.dataset_id]} />
+                </td>
                 <td className="px-4 py-4 text-right">
                   <Link
                     to={`/datasets/${encodeURIComponent(dataset.dataset_id)}`}
@@ -92,6 +99,9 @@ export function DatasetTable({
                 </span>
                 <span className="mt-1 block text-xs text-slate-500">
                   {formatNumber(dataset.rows)} rows · {dataset.format}
+                </span>
+                <span className="mt-2 block">
+                  <ProcessingStatusBadge record={pipelineRecords[dataset.dataset_id]} />
                 </span>
               </span>
             </span>

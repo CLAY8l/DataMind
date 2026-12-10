@@ -32,14 +32,14 @@ export function LoginPage() {
 
   return (
     <>
-      <div className="mb-7 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+      <div className="mb-6 flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
         <LockKeyhole className="h-5 w-5" />
       </div>
       <h1 className="text-[28px] font-bold tracking-tight text-slate-950">
         Welcome back
       </h1>
-      <p className="mt-2 text-sm leading-6 text-slate-500">
-        Sign in to your DataMind workspace.
+      <p className="mt-2 text-sm text-slate-500">
+        Sign in to continue.
       </p>
       <form className="mt-7 space-y-5" onSubmit={submit}>
         <Field label="Email address" htmlFor="email">

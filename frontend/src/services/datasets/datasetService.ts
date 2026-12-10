@@ -14,6 +14,7 @@ export async function uploadDataset(
   description: string,
   userMessage: string,
   onProgress?: (percent: number) => void,
+  onPrepared?: (dataset: DatasetSummary) => void,
 ): Promise<{ dataset: DatasetSummary; analysis: AIAnalysisResponse }> {
   const form = new FormData();
   form.append("file", file);
@@ -30,6 +31,18 @@ export async function uploadDataset(
     },
   );
   const analysis = analysisResponse.data;
+  const uploadedAt = new Date().toISOString();
+  const preparedDataset: DatasetSummary = {
+    dataset_id: analysis.dataset_id,
+    name: file.name.replace(/\.[^.]+$/, ""),
+    format: file.name.split(".").pop()?.toUpperCase() ?? "FILE",
+    rows: analysis.prepared_dataset_rows,
+    columns: analysis.prepared_dataset_columns.length,
+    uploaded_at: uploadedAt,
+    column_names: analysis.prepared_dataset_columns,
+    description,
+  };
+  onPrepared?.(preparedDataset);
 
   let registration: { data: BIRegistrationResponse };
   try {
@@ -58,11 +71,11 @@ export async function uploadDataset(
 
   const dataset: DatasetSummary = {
     dataset_id: registration.data.dataset_id,
-    name: file.name.replace(/\.[^.]+$/, ""),
-    format: file.name.split(".").pop()?.toUpperCase() ?? "FILE",
+    name: preparedDataset.name,
+    format: preparedDataset.format,
     rows: registration.data.rows,
     columns: registration.data.columns,
-    uploaded_at: new Date().toISOString(),
+    uploaded_at: uploadedAt,
     column_names: analysis.prepared_dataset_columns,
     description,
   };

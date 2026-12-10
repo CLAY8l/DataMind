@@ -53,12 +53,20 @@ describe("uploadDataset", () => {
     const file = new File(["revenue,order_date\n1,2025-01-01"], "orders.csv", {
       type: "text/csv",
     });
-    const { dataset } = await uploadDataset(file, "Orders", "Analyze orders");
+    const prepared: Array<{ dataset_id: string; rows: number }> = [];
+    const { dataset } = await uploadDataset(
+      file,
+      "Orders",
+      "Analyze orders",
+      undefined,
+      (item) => prepared.push({ dataset_id: item.dataset_id, rows: item.rows }),
+    );
 
     expect(calls.map((call) => call.url)).toEqual([
       "/api/v1/datasets/analyze",
       "/api/v1/datasets/register",
     ]);
+    expect(prepared).toEqual([{ dataset_id: "dataset-123", rows: 8 }]);
     expect(calls[0].data).toBeInstanceOf(FormData);
     expect(JSON.parse(String(calls[1].data))).toMatchObject({
       dataset_id: "dataset-123",

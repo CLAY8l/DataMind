@@ -11,8 +11,10 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 export function UploadDataset({
   onUploaded,
+  onPrepared,
 }: {
   onUploaded: (dataset: DatasetSummary) => void;
+  onPrepared?: (dataset: DatasetSummary) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -61,6 +63,7 @@ export function UploadDataset({
         description,
         "Analyze this dataset and recommend relevant KPIs.",
         setProgress,
+        onPrepared,
       );
       onUploaded(dataset);
       setSuccess(`“${dataset.name}” is ready for analysis.`);

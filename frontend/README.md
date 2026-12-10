@@ -19,6 +19,7 @@ Set these service URLs in `.env`:
 | `VITE_AI_ASSISTANT_API_URL` | `http://localhost:8000` | AI Assistant |
 | `VITE_BI_API_URL` | `http://localhost:8002` | BI Service |
 | `VITE_AUTH_API_URL` | `http://localhost:8001` | Auth Service |
+| `VITE_ETL_API_URL` | `http://localhost:8003` | ETL Service |
 
 Start PostgreSQL and Auth Service with `docker compose up --build` from
 `infrastructure` after configuring `infrastructure/.env` from its example.
@@ -50,6 +51,10 @@ npm run lint
   then register the returned Silo CSV using the BI Service's
   `POST /api/v1/datasets/register`.
 - Dataset details use the existing AI dataset lookup and BI overview routes.
+- Dataset execution status is requested from
+  `GET /api/v1/pipelines/{dataset_id}` through the ETL service. The current
+  ETL API exposes health/readiness only, so execution status remains explicitly
+  unavailable until that service adds the manifest-backed route.
 - The Assistant creates, sends messages to, and retrieves individual
   conversations using the existing conversation API.
 - BI reports, KPIs, category summaries, and trends use the existing BI API.

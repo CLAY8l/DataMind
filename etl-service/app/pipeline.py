@@ -119,13 +119,16 @@ class Pipeline:
             "file_format": data.file_format,
             "source_bucket": data.storage.bucket,
             "source_object_key": data.storage.object_key,
+            "prepared_rows": data.rows,
+            "prepared_columns": data.columns,
             "started_at": started_at,
         }
-        await self._write_status(keys["manifest"], {
+        manifest = {
             **base_manifest,
             "status": "processing",
             "stage": "download",
-        })
+        }
+        await self._write_status(keys["manifest"], manifest)
 
         try:
             self.settings.temp_dir.mkdir(parents=True, exist_ok=True)
@@ -170,11 +173,13 @@ class Pipeline:
                         "ingested_at": datetime.now(timezone.utc).isoformat(),
                     },
                 )
-                await self._write_status(keys["manifest"], {
+                checkpoint = {
                     **base_manifest,
                     "status": "processing",
                     "stage": "bronze",
-                })
+                }
+                await self._write_status(keys["manifest"], checkpoint)
+                manifest = checkpoint
 
                 silver_dir = root / "silver"
                 quarantine_dir = root / "quarantine"
@@ -199,12 +204,14 @@ class Pipeline:
                     keys["quality"],
                     "application/json",
                 )
-                await self._write_status(keys["manifest"], {
+                checkpoint = {
                     **base_manifest,
                     "status": "processing",
                     "stage": "silver",
                     "quality": quality,
-                })
+                }
+                await self._write_status(keys["manifest"], checkpoint)
+                manifest = checkpoint
 
                 gold_path = await asyncio.to_thread(
                     create_gold_dataset, str(clean_path), str(root / "gold")
@@ -224,25 +231,17 @@ class Pipeline:
                 await asyncio.to_thread(
                     self.storage.upload_file, gold_path, keys["gold"]
                 )
-                await self._write_status(keys["manifest"], {
+                checkpoint = {
                     **base_manifest,
                     "status": "processing",
                     "stage": "gold",
-                })
-
-                result = {
-                    **base_manifest,
-                    "status": "completed",
-                    "completed_at": datetime.now(timezone.utc).isoformat(),
-                    "outputs": {
-                        key: value
-                        for key, value in keys.items()
-                        if key != "manifest"
-                    },
                     "quality": quality,
                     "gold_profile": gold_profile,
                     "kpis": kpis,
                 }
+                await self._write_status(keys["manifest"], checkpoint)
+                manifest = checkpoint
+
                 await self.bi_client.register_dataset(
                     dataset_id=data.dataset_id,
                     bucket=self.storage.bucket,
@@ -257,11 +256,30 @@ class Pipeline:
                         "gold_object_key": keys["gold"],
                     },
                 )
-                await self._write_status(keys["manifest"], {
+                checkpoint = {
                     **base_manifest,
                     "status": "processing",
                     "stage": "bi_registered",
-                })
+                    "quality": quality,
+                    "gold_profile": gold_profile,
+                    "kpis": kpis,
+                }
+                await self._write_status(keys["manifest"], checkpoint)
+                manifest = checkpoint
+                result = {
+                    **base_manifest,
+                    "status": "completed",
+                    "stage": "bi_registered",
+                    "completed_at": datetime.now(timezone.utc).isoformat(),
+                    "outputs": {
+                        key: value
+                        for key, value in keys.items()
+                        if key != "manifest"
+                    },
+                    "quality": quality,
+                    "gold_profile": gold_profile,
+                    "kpis": kpis,
+                }
                 await asyncio.to_thread(
                     self.storage.write_json, keys["manifest"], result
                 )
@@ -299,7 +317,7 @@ class Pipeline:
         )
         try:
             await self._write_status(keys["manifest"], {
-                **base_manifest,
+                **manifest,
                 "status": "failed",
                 "failed_at": datetime.now(timezone.utc).isoformat(),
                 "error": str(failure),

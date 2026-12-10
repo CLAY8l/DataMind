@@ -50,7 +50,11 @@ writes under `bronze/*`, `silver/*`, `quarantine/*`, `gold/*`, and `etl/*`, and
 the bucket-level permission used by ETL readiness checks. Configure
 `ETL_MINIO_ACCESS_KEY` and `ETL_MINIO_SECRET_KEY`; never use the Silo root
 identity. The ETL worker stores the raw prepared bytes in Bronze and registers
-the Gold object with BI only after its upload succeeds.
+the Gold object with BI only after its upload succeeds. Configure
+`ETL_AI_SERVICE_BASE_URL` to reach the AI Assistant from the ETL container; ETL
+uses the AI service's authenticated ownership check before returning an
+execution manifest. `ETL_CORS_ORIGINS` is a comma-separated allowlist of
+explicit frontend origins.
 
 Production deployments must use TLS for PostgreSQL, AMQPS for RabbitMQ, HTTPS
 for Auth Service, and TLS for Silo. Store runtime credentials in the
