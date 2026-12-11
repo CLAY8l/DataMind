@@ -9,7 +9,7 @@
 DataMind brings together intelligent dataset preparation, automated ETL processing, data quality validation, and descriptive business intelligence through independently developed services.
 
 [![License](https://img.shields.io/badge/license-not%20declared-lightgrey)](LICENSE)
-[![Version](https://img.shields.io/badge/version-under%20development-blue)](#roadmap)
+[![Version](https://img.shields.io/badge/v1.0.0%20development-blue)](#roadmap)
 [![Last Commit](https://img.shields.io/github/last-commit/CLAY8l/DataMind)](https://github.com/CLAY8l/DataMind/commits/main)
 [![GitHub Stars](https://img.shields.io/github/stars/CLAY8l/DataMind)](https://github.com/CLAY8l/DataMind/stargazers)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
