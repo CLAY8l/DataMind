@@ -1,0 +1,92 @@
+@startuml 02-component-diagram
+title DataMind - Component Diagram\n(REST = synchronous, AMQP = asynchronous)
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam componentStyle uml2
+skinparam roundCorner 8
+skinparam ArrowColor #333333
+skinparam component {
+  BackgroundColor #EAF2FB
+  BorderColor #2F5D8A
+}
+skinparam database {
+  BackgroundColor #FFF4D6
+  BorderColor #9A7B1A
+}
+skinparam queue {
+  BackgroundColor #FDE7E7
+  BorderColor #A33A3A
+}
+skinparam package {
+  BackgroundColor #FAFAFA
+  BorderColor #888888
+}
+skinparam rectangle {
+  BackgroundColor #FAFAFA
+  BorderColor #888888
+}
+
+package "Client" {
+  component "Frontend\n[React, TypeScript, Vite,\nTailwind CSS, React Router,\nAxios, Recharts]" as FE
+}
+
+package "Application Microservices (FastAPI)" {
+  component "Auth Service\n:8001" as AUTH
+  component "AI Assistant Service\n:8000\n[LangChain, LangGraph,\nPandas, NumPy]" as AI
+  component "ETL Service\n:8003\n[REST API + async consumer]" as ETL
+  component "BI Service\n:8002" as BI
+}
+
+package "Infrastructure" {
+  database "PostgreSQL\n:5432\nusers, sessions, datasets,\nconversations, messages" as PG
+  queue "RabbitMQ\nexchange: datamind.events\n(topic)" as MQ
+  database "Silo / MinIO\n(S3-compatible)\nbucket: datamind-datasets" as SILO
+  component "Ollama\n:11434\nmodel: qwen3.5:4b" as OLL
+}
+
+' --- Synchronous REST from the frontend ---
+FE --> AUTH : REST / HTTP
+FE --> AI : REST / HTTP
+FE --> ETL : REST / HTTP\n(ETL status)
+FE --> BI : REST / HTTP\n(dashboards, KPIs, reports)
+
+' --- Persistence ---
+AUTH --> PG : SQL
+AI --> PG : SQL
+
+' --- AI Assistant dependencies ---
+AI --> OLL : HTTP (LLM inference)
+AI --> SILO : S3 API\n(original and prepared CSV)
+
+' --- Asynchronous event flow (AMQP) ---
+AI ..> MQ : AMQP publish\n<<async>>\nrouting key: dataset.prepared
+MQ ..> ETL : AMQP deliver\n<<async>>\nqueue: datamind.etl.dataset-prepared
+
+' --- ETL and BI ---
+ETL --> SILO : S3 API\n(read prepared CSV; write\nBronze/Silver/Gold, quarantine,\nmanifest)
+ETL --> BI : REST / HTTP\n(register Gold dataset)
+BI --> SILO : S3 API\n(read processed datasets)
+
+note bottom of MQ
+  Retry queue: datamind.etl.dataset-prepared.retry
+  Dead-letter exchange: datamind.etl.dead
+  Dead-letter queue: datamind.etl.dataset-prepared.dlq
+  Delivery is at-least-once; consumers must
+  tolerate redelivery. No exactly-once claim.
+end note
+
+note right of AI
+  The LLM interprets user intent and dataset
+  characteristics. Profiling, KPI calculation
+  and transformations are deterministic Python.
+end note
+
+legend right
+  | Solid arrow | Synchronous request/response (REST, SQL, S3 API) |
+  | Dashed arrow | Asynchronous messaging (AMQP) |
+endlegend
+
+@enduml

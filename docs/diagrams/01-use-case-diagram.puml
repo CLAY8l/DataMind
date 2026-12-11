@@ -1,0 +1,99 @@
+@startuml 01-use-case-diagram
+title DataMind - Use Case Diagram
+
+left to right direction
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam ArrowColor #333333
+skinparam ActorBorderColor #333333
+skinparam ActorBackgroundColor #FFFFFF
+skinparam usecase {
+  BackgroundColor #EAF2FB
+  BorderColor #2F5D8A
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #555555
+}
+skinparam packageStyle rectangle
+
+actor "Data Analyst" as Analyst
+actor "Administrator" as Admin
+
+rectangle "DataMind Platform" {
+
+  package "Access and Accounts" {
+    usecase "Authenticate" as UC_Auth
+    usecase "Manage User Accounts" as UC_Accounts
+    usecase "Manage Sessions" as UC_Sessions
+    usecase "Recover Password" as UC_Recover
+  }
+
+  package "Dataset Preparation (AI Assistant)" {
+    usecase "Upload Dataset\n(CSV, XLSX, XLS, JSON)" as UC_Upload
+    usecase "Analyze Dataset" as UC_Analyze
+    usecase "Profile Dataset" as UC_Profile
+    usecase "Select Relevant Columns" as UC_Columns
+    usecase "Recommend and Calculate KPIs" as UC_KPI
+    usecase "Converse About Dataset\n(natural language)" as UC_Chat
+  }
+
+  package "Processing and Intelligence (ETL and BI)" {
+    usecase "Monitor ETL Status" as UC_ETL
+    usecase "View BI Dashboard" as UC_Dash
+    usecase "Visualize KPIs and Trends" as UC_Viz
+    usecase "Generate Analytical Report" as UC_Report
+    usecase "Export Report" as UC_Export
+  }
+}
+
+Analyst --> UC_Auth
+Analyst --> UC_Upload
+Analyst --> UC_Analyze
+Analyst --> UC_Chat
+Analyst --> UC_ETL
+Analyst --> UC_Dash
+Analyst --> UC_Viz
+Analyst --> UC_Report
+Analyst --> UC_Recover
+
+Admin --> UC_Auth
+Admin --> UC_Accounts
+Admin --> UC_Sessions
+
+' Include relationships (mandatory sub-behaviour)
+UC_Upload ..> UC_Auth : <<include>>
+UC_Analyze ..> UC_Profile : <<include>>
+UC_Analyze ..> UC_Columns : <<include>>
+UC_Analyze ..> UC_KPI : <<include>>
+UC_Dash ..> UC_Auth : <<include>>
+UC_Report ..> UC_Auth : <<include>>
+
+' Extend relationships (optional behaviour)
+UC_Recover ..> UC_Auth : <<extend>>
+UC_Export ..> UC_Report : <<extend>>
+UC_Viz ..> UC_Dash : <<extend>>
+UC_Chat ..> UC_Analyze : <<extend>>
+
+note right of UC_Analyze
+  The LLM (Ollama) assists interpretation.
+  Profiling, KPI calculation and data
+  transformation use deterministic
+  Python logic (Pandas / NumPy).
+end note
+
+note bottom of UC_ETL
+  ETL runs asynchronously after upload.
+  The analyst checks its status; the
+  upload request does not wait for it.
+end note
+
+note bottom of UC_Accounts
+  Administrator scope is limited to the
+  account and session functions shown.
+end note
+
+@enduml

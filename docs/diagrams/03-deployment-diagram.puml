@@ -1,0 +1,105 @@
+@startuml 03-deployment-diagram
+title DataMind - Deployment Diagram\n(current arrangement: Docker Compose vs. separately run components)
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam ArrowColor #333333
+skinparam node {
+  BackgroundColor #FAFAFA
+  BorderColor #555555
+}
+skinparam database {
+  BackgroundColor #FFF4D6
+  BorderColor #9A7B1A
+}
+skinparam queue {
+  BackgroundColor #FDE7E7
+  BorderColor #A33A3A
+}
+skinparam artifact {
+  BackgroundColor #EAF2FB
+  BorderColor #2F5D8A
+}
+
+node "User Device" as DEV {
+  node "Web Browser" as BROWSER
+}
+
+node "Development Host" as HOST {
+
+  node "Docker Compose (root configuration)" as COMPOSE #E8F5E9 {
+    node "auth container" as C_AUTH {
+      artifact "Auth Service\n(FastAPI)\n:8001" as AUTH
+    }
+    node "postgres container" as C_PG {
+      database "PostgreSQL\n:5432 (internal)" as PG
+    }
+    node "rabbitmq container" as C_MQ {
+      queue "RabbitMQ\nAMQP :5672\nManagement UI :15672" as MQ
+    }
+    node "silo container" as C_SILO {
+      database "Silo / MinIO\nS3 API :9000\nConsole :9001\nbucket: datamind-datasets" as SILO
+    }
+    node "etl container" as C_ETL {
+      artifact "ETL Service\n(FastAPI + async consumer)\n:8003" as ETL
+    }
+  }
+
+  node "Run separately (outside Docker Compose)" as SEP #FFF3E0 {
+    node "Frontend runtime\n(Vite)" as RT_FE {
+      artifact "DataMind Frontend\n(React + TypeScript)\n:5173" as FE
+    }
+    node "AI Assistant process" as RT_AI {
+      artifact "AI Assistant Service\n(FastAPI)\n:8000" as AI
+    }
+    node "BI process" as RT_BI {
+      artifact "BI Service\n(FastAPI)\n:8002" as BI
+    }
+    node "Ollama runtime" as RT_OLL {
+      artifact "Ollama\nmodel: qwen3.5:4b\n:11434" as OLL
+    }
+  }
+}
+
+' --- Browser to frontend and services ---
+BROWSER --> FE : HTTP\n(loads SPA)
+BROWSER --> AUTH : REST
+BROWSER --> AI : REST
+BROWSER --> ETL : REST
+BROWSER --> BI : REST
+
+' --- Persistence and messaging ---
+AUTH --> PG : SQL
+AI --> PG : SQL
+AI ..> MQ : AMQP publish
+MQ ..> ETL : AMQP deliver
+
+' --- Object storage ---
+AI --> SILO : S3 API
+ETL --> SILO : S3 API
+BI --> SILO : S3 API
+
+' --- Service to service ---
+AI --> OLL : HTTP
+ETL --> BI : REST
+
+note bottom of COMPOSE
+  Only PostgreSQL, RabbitMQ, Silo / MinIO,
+  Auth Service and ETL Service are defined in
+  the current root Docker Compose configuration.
+end note
+
+note bottom of SEP
+  Frontend, AI Assistant, BI Service and Ollama
+  are started independently of Docker Compose.
+end note
+
+note right of PG
+  5432 is internal to the container
+  network; it is not a published port.
+end note
+
+@enduml

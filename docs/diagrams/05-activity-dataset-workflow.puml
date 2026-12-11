@@ -1,0 +1,76 @@
+@startuml 05-activity-dataset-workflow
+title DataMind - Dataset Workflow Activity Diagram
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam ArrowColor #333333
+skinparam activity {
+  BackgroundColor #EAF2FB
+  BorderColor #2F5D8A
+  DiamondBackgroundColor #FFF4D6
+  DiamondBorderColor #9A7B1A
+}
+skinparam partition {
+  BorderColor #888888
+  BackgroundColor #FAFAFA
+}
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #9A7B1A
+}
+
+|Data Analyst / Frontend|
+start
+:Authenticate (login);
+:Upload dataset;
+
+|AI Assistant|
+:Receive dataset;
+if (Supported format?\nCSV, XLSX, XLS or JSON) then (no)
+  |Data Analyst / Frontend|
+  :Show unsupported format error;
+  stop
+else (yes)
+endif
+
+|AI Assistant|
+:Profile dataset\n(deterministic Python);
+:Interpret dataset with LLM (Ollama);
+:Select relevant columns;
+:Recommend and calculate KPIs;
+:Generate prepared CSV;
+:Store prepared CSV in Silo;
+:Publish dataset.prepared event to RabbitMQ;
+note right
+  The upload request does not wait
+  for the ETL pipeline to finish.
+end note
+
+|ETL Service|
+:Consume dataset.prepared event;
+:Download prepared CSV from Silo;
+:Bronze: preserve source and\nadd ingestion metadata;
+:Silver: normalize, clean and\ninfer types;
+:Validate records;
+if (Any rejected records?) then (yes)
+  :Send rejected records to quarantine;
+else (no)
+endif
+:Continue with valid records;
+:Gold: prepare analytical dataset and\ncalculate descriptive indicators;
+:Store outputs in Silo;
+:Create execution manifest;
+:Register Gold dataset with BI;
+
+|BI Service|
+:Provide overview, KPIs,\naggregations, trends and reports;
+
+|Data Analyst / Frontend|
+:Check ETL status;
+:Visualize dashboard, KPIs\nand trends;
+stop
+
+@enduml

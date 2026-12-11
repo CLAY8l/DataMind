@@ -1,0 +1,97 @@
+@startuml 04-sequence-dataset-processing
+title DataMind - Dataset Processing Sequence
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam sequenceMessageAlign left
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+skinparam ArrowColor #333333
+skinparam sequence {
+  LifeLineBorderColor #888888
+  ParticipantBackgroundColor #EAF2FB
+  ParticipantBorderColor #2F5D8A
+  ActorBackgroundColor #FFFFFF
+  GroupBorderColor #888888
+}
+autonumber "<b>[00]"
+
+actor "Data Analyst" as User
+participant "Frontend" as FE
+participant "Auth Service" as AUTH
+participant "AI Assistant" as AI
+participant "Ollama" as OLL
+database "PostgreSQL" as PG
+database "Silo" as SILO
+queue "RabbitMQ" as MQ
+participant "ETL Service" as ETL
+participant "BI Service" as BI
+
+== 1. Authentication ==
+User -> FE : Enter credentials
+FE -> AUTH : POST login (REST)
+AUTH -> PG : Verify user (Argon2 hash), create session
+PG --> AUTH : User and session records
+AUTH --> FE : JWT access token + refresh token
+FE --> User : Authenticated
+
+== 2. Dataset upload and AI-assisted preparation (synchronous) ==
+User -> FE : Select dataset (CSV, XLSX, XLS, JSON)
+FE -> AI : POST upload (REST, Bearer access token)
+AI -> AI : Validate file format
+AI -> SILO : Store original dataset
+AI -> PG : Save dataset metadata
+AI -> AI : Profile dataset (deterministic Python)
+AI -> OLL : Request dataset interpretation
+OLL --> AI : Interpretation
+AI -> AI : Select relevant columns
+AI -> AI : Recommend and calculate KPIs (deterministic Python)
+AI -> AI : Generate prepared CSV
+AI -> SILO : Store prepared CSV
+AI -> PG : Update dataset metadata
+
+== 3. Asynchronous handoff ==
+AI -> MQ : Publish dataset.prepared\n(exchange: datamind.events)
+note right of AI
+  Publication is the last step the upload
+  request waits for. The request does not
+  wait for the ETL pipeline.
+end note
+AI --> FE : Response with analysis results
+FE --> User : Show profile, columns and KPI recommendations
+
+== 4. ETL processing (asynchronous, at-least-once delivery) ==
+MQ -> ETL : Deliver dataset.prepared\n(queue: datamind.etl.dataset-prepared)
+ETL -> SILO : Download prepared CSV
+SILO --> ETL : Prepared CSV
+ETL -> ETL : Bronze: preserve source, add ingestion metadata
+ETL -> ETL : Silver: normalize, clean, infer types, validate
+opt Rejected records exist
+  ETL -> SILO : Store rejected records in quarantine
+end
+ETL -> ETL : Gold: analytical dataset and descriptive indicators
+ETL -> SILO : Store Bronze/Silver/Gold outputs and execution manifest
+ETL -> BI : Register Gold dataset (REST)
+BI --> ETL : Registration confirmed
+ETL -> MQ : Acknowledge message
+note right of MQ
+  Failures use the retry queue
+  (datamind.etl.dataset-prepared.retry) and then
+  the dead-letter queue (...dlq). Redelivery is
+  possible, so processing must tolerate duplicates.
+end note
+
+== 5. Status monitoring and BI results ==
+loop Until ETL status is complete
+  FE -> ETL : GET ETL status (REST)
+  ETL --> FE : Current status
+end
+FE -> BI : GET overview, KPIs, aggregations, trends (REST)
+BI -> SILO : Read processed Gold dataset
+SILO --> BI : Dataset
+BI --> FE : Analytical results
+FE --> User : Dashboards, KPIs, trends and reports
+
+@enduml
